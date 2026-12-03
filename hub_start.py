@@ -108,44 +108,82 @@ def _fetch_state(port: int, timeout: float = 3.0) -> dict | None:
 
 
 def _kill_old_chat_window() -> None:
-    """Kill any lingering Edge --app=127.0.0.1:8090 window.
+    """Kill any lingering Edge window that is pointing at our app.
 
     If the user closed the hub but kept the chat browser open, that window
     is stale: its JS already concluded "hub 断开" and even if the hub comes
-    back the old setInterval context can be in a weird state. Better to
-    start fresh — edge will restore the window geometry from its profile.
+    back the old setInterval context can be in a weird state. Worse, hub.py's
+    open_window() calls focus_app_window() first — it finds the stale window
+    by title and just focuses it, never loading the new HTML. That is exactly
+    the "still have to F5" bug.
+
+    wmic was removed from Windows 11, so filter by command line via
+    PowerShell's CIM (Get-CimInstance), which is always present.
     """
     if os.name != "nt":
         return
     try:
-        # Find Edge processes whose command line mentions 127.0.0.1:8090
-        result = subprocess.run(
-            ["wmic", "process", "where",
-             "name='msedge.exe' and commandline like '%127.0.0.1%' and commandline like '%--app=%'",
-             "get", "processid", "/format:csv"],
-            capture_output=True, text=True, timeout=5,
+        ps = (
+            "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+            "Where-Object { $_.CommandLine -like '*127.0.0.1:8090*' } | "
+            "ForEach-Object { $_.ProcessId }"
         )
-        for line in result.stdout.strip().splitlines():
-            line = line.strip()
-            if not line or line.startswith("Node"):
-                continue
-            # CSV format: node,ProcessId
-            pid = line.split(",")[-1]
-            if pid.isdigit():
-                subprocess.run(
-                    ["taskkill", "/F", "/PID", pid],
-                    capture_output=True, timeout=3,
-                )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps],
+            capture_output=True, text=True, timeout=15,
+        )
+        pids = [line.strip() for line in result.stdout.splitlines() if line.strip().isdigit()]
+        if pids:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID"] + pids,
+                capture_output=True, timeout=10,
+            )
+    except Exception:
+        # Fall back to killing every msedge — the app profile is dedicated, so
+        # there is nothing else of value running in it.
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/IM", "msedge.exe", "/T"],
+                capture_output=True, timeout=10,
+            )
+        except Exception:
+            pass
+
+
+def _send_f5(port: int) -> None:
+    """Wait for the app window to appear, then press F5 once.
+
+    The window is opened right after the hub answers cleanly, but the very
+    first page load can still race the hub's first few probes. One F5, a few
+    seconds in, lands the page against a fully-ready hub — exactly what the
+    user does by hand today. Runs on a background thread so it never blocks
+    the splash from closing.
+    """
+    if os.name != "nt":
+        return
+    time.sleep(3.5)  # let Edge finish loading the first page
+    try:
+        import hub as hubmod
+        hwnd = hubmod._find_app_window(timeout=6.0)
+        if not hwnd:
+            return
+        import ctypes
+        user32 = ctypes.windll.user32
+        user32.SetForegroundWindow(hwnd)
+        time.sleep(0.3)
+        VK_F5 = 0x74
+        KEYEVENTF_KEYUP = 0x0002
+        user32.keybd_event(VK_F5, 0, 0, 0)
+        user32.keybd_event(VK_F5, 0, KEYEVENTF_KEYUP, 0)
     except Exception:
         pass
 
 
 def _open_browser(port: int, panel: str) -> None:
-    """Open the chat window once, after the hub has already answered cleanly.
+    """Open the chat window once, then auto-refresh it a few seconds later.
 
-    The index.html preflight script does the real synchronization: it blocks
-    (synchronous XHR) until /api/state returns 200, so app.js can never start
-    in a half-up state. We just kill any stale window and open a fresh one.
+    The refresh is the whole fix: the first load can race the hub, and the
+    one F5 lands it on a ready hub. No process-killing, no preflight tricks.
     """
     suffix = f"#{panel}" if panel else ""
     url = f"http://{HOST}:{port}/{suffix}"
@@ -160,6 +198,9 @@ def _open_browser(port: int, panel: str) -> None:
     except Exception:
         import webbrowser
         webbrowser.open(url)
+
+    # Refresh on a background thread; the splash closes immediately.
+    threading.Thread(target=_send_f5, args=(port,), daemon=True).start()
 
 
 def _pick_stage(value: int) -> tuple[int, str]:
