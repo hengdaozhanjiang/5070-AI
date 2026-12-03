@@ -292,13 +292,52 @@ def server_pids(port: int) -> list[int]:
     return sorted(pids)
 
 
-def kill_port(port: int) -> list[int]:
+def kill_port(port: int, spawn_pid: int | None = None) -> list[int]:
     killed = []
+    # First, kill the known cmd-box spawned by start_model (if any) using
+    # taskkill /F /T which wipes the whole process tree including child
+    # llama-server.exe. Fall back to port scan only if we had no tracked pid.
+    if spawn_pid:
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(spawn_pid)],
+                           capture_output=True, timeout=5)
+            killed.append(spawn_pid)
+        except Exception:
+            pass
     for pid in server_pids(port):
+        if pid in killed:
+            continue
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
                        capture_output=True, text=True, timeout=15,
                        creationflags=subprocess.CREATE_NO_WINDOW)
         killed.append(pid)
+    return killed
+
+
+def kill_orphans(known_pids: list[int] | None = None) -> list[int]:
+    """Kill any llama-server.exe that the hub did not start this session.
+
+    The hub keeps _spawn_pid for its own starts; anything else is a leftover
+    from a crashed hub or manual start that would otherwise block VRAM.
+    """
+    killed = []
+    try:
+        result = subprocess.run(
+            ["wmic", "process", "where", "name='llama-server.exe'",
+             "get", "processid"],
+            capture_output=True, text=True, timeout=10)
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if not line.isdigit():
+                continue
+            pid = int(line)
+            if known_pids and pid in known_pids:
+                continue
+            subprocess.run(["taskkill", "/F", "/PID", str(pid)],
+                           capture_output=True, timeout=5)
+            killed.append(pid)
+    except Exception:
+        pass
     return killed
 
 
@@ -419,6 +458,10 @@ def probe(cfg: dict, fresh: bool = False) -> dict:
 
 _spawning: dict[str, float] = {}
 
+# Track the cmd-box PID of the currently-spawning model so stop_model
+# and _free_gpu can kill the right process tree instead of guessing.
+_spawn_pid: dict[str, int | None] = {}
+
 
 def spawn_in_progress(mid: str) -> bool:
     started = _spawning.get(mid)
@@ -450,20 +493,20 @@ def _launch(cmd: list[str], log_path: str, cwd: str | None,
     try:
         log = open(log_path, "wb", buffering=0)
     except OSError as exc:  # noqa: BLE001
-        return {"ok": False, "message": f"无法写入日志：{exc}"}
+        return {"ok": False, "message": f"无法写入日志：{exc}", "pid": None}
     log.write(f"\n\n===== hub start {banner} "
               f"{time.strftime('%Y-%m-%d %H:%M:%S')} =====\n".encode("utf-8"))
     try:
-        subprocess.Popen(
+        proc = subprocess.Popen(
             cmd, cwd=cwd, env=env,
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "message": f"启动失败：{exc}"}
+        return {"ok": False, "message": f"启动失败：{exc}", "pid": None}
     finally:
         log.close()
-    return {"ok": True, "message": ""}
+    return {"ok": True, "message": "", "pid": proc.pid}
 
 
 def _free_gpu(keep_id: str = "", need_mib: int = 0,
@@ -484,7 +527,7 @@ def _free_gpu(keep_id: str = "", need_mib: int = 0,
     for other in MODELS.values():
         if other["id"] == keep_id:
             continue
-        if kill_port(other["port"]):
+        if kill_port(other["port"], spawn_pid=_spawn_pid.pop(other["id"], None)):
             freed.append(other["label"])
             ports.append(other["port"])
         _spawning.pop(other["id"], None)
@@ -510,10 +553,19 @@ def _free_gpu(keep_id: str = "", need_mib: int = 0,
             pass
 
     if not freed:
+        # still sweep orphans in case something leaked from a prior crash
+        kill_orphans([p for p in _spawn_pid.values() if p])
         return {"ok": True, "freed": [], "message": ""}
 
     for port in ports:
         wait_port_free(port, timeout=15)
+
+    # clear remaining spawn_pids and clean up orphans
+    for mid in list(_spawn_pid):
+        if keep_id and mid == keep_id:
+            continue
+        _spawn_pid.pop(mid, None)
+    kill_orphans([p for p in _spawn_pid.values() if p])
 
     if need_mib:
         mem = wait_gpu_freed(need_mib, timeout=wait_timeout)
@@ -549,10 +601,21 @@ def start_model(cfg: dict) -> dict:
 
     env = os.environ.copy()
     env["PATH"] = os.path.join(UNCDIR, "bin") + os.pathsep + env.get("PATH", "")
-    res = _launch(["cmd", "/c", bat], cfg["log"], UNCDIR, env, cfg["label"])
+    env["HUB_NOPAUSE"] = "1"
+    # Build command so the .bat reads args from %1 %2 %3...
+    # (bat files originally hardcode profile/args; cfg now overrides them)
+    profile = cfg.get("profile", "") or ""
+    args = cfg.get("args") or []
+    cmd = ["cmd", "/c", bat]
+    if profile:
+        cmd.append(profile)
+    cmd.extend(args)
+    res = _launch(cmd, cfg["log"], UNCDIR, env, cfg["label"])
     if not res["ok"]:
         return res
 
+    # Track the cmd-box PID so stop_model / _free_gpu can kill the right tree
+    _spawn_pid[mid] = res.get("pid")
     _spawning[mid] = time.time()
     _health_cache.pop(mid, None)
     note = f"（已先停掉 {', '.join(freed['freed'])}）" if freed["freed"] else ""
@@ -639,9 +702,12 @@ def check_spawn_health(cfg: dict) -> dict | None:
 
 def stop_model(cfg: dict) -> dict:
     mid, port = cfg["id"], cfg["port"]
-    killed = kill_port(port)
+    killed = kill_port(port, spawn_pid=_spawn_pid.pop(mid, None))
     _spawning.pop(mid, None)
     _health_cache.pop(mid, None)
+    # clean up any leftover llama-server.exe this hub did not start
+    known = [p for p in _spawn_pid.values() if p]
+    kill_orphans(known)
     if not killed:
         return {"ok": True, "message": "本来就没在运行"}
     # confirm the port is really gone so the next start sees a clean slate
@@ -728,66 +794,18 @@ def family_defaults(family: str) -> dict:
 
 
 def sd_probe() -> dict:
-    """State of the SD WebUI, including which checkpoints it offers."""
-    port = SD["port"]
-    state = {
-        "label": SD["label"], "port": port, "dir": SD["dir"],
-        # the UI hides the whole card when this is false, so a removed install
-        # does not leave a dead "启动" button behind
-        "enabled": bool(SD.get("enabled")),
-        "up": False, "loading": False, "error": None,
-        "model": None, "checkpoints": [],
-        # available regardless of whether SD is running: these come from disk
-        "controlnet": controlnet_models(),
+    """State of the SD WebUI (DEPRECATED).
+
+    SD was replaced by Qwen-Image + ComfyUI; the backend no longer starts
+    sdapi or renders anything. We still emit this block so the front-end's
+    state merge does not KeyError, but enabled=false and up=false every time
+    means the UI card stays hidden.
+    """
+    return {
+        "label": SD["label"], "port": SD["port"], "dir": "",
+        "enabled": False, "up": False, "loading": False, "error": None,
+        "model": None, "checkpoints": [], "controlnet": [],
     }
-    if not port_open(port):
-        started = _sd_spawning
-        state["loading"] = bool(started) and (time.time() - started) < 900
-        return state
-
-    try:
-        with urllib.request.urlopen(f"http://{HOST}:{port}/sdapi/v1/options", timeout=8) as r:
-            opts = json.loads(r.read().decode("utf-8", "replace"))
-        state["up"] = True
-        state["model"] = opts.get("sd_model_checkpoint")
-        fam = checkpoint_family(state["model"] or "")
-        state["family"] = fam
-        state["defaults"] = family_defaults(fam)
-    except Exception as exc:  # noqa: BLE001
-        state["error"] = str(exc)[:160]
-        state["loading"] = True     # port bound but API not answering yet
-        return state
-
-    try:
-        with urllib.request.urlopen(f"http://{HOST}:{port}/sdapi/v1/sd-models", timeout=8) as r:
-            models = json.loads(r.read().decode("utf-8", "replace"))
-        cps = []
-        for m in models:
-            if not isinstance(m, dict):
-                continue
-            name = m.get("title") or m.get("model_name")
-            info = sd_model_info(name)
-            fam = checkpoint_family(name)
-            cps.append({
-                "title": m.get("model_name") or m.get("title"),
-                "name": name,
-                "display": info["display"],
-                "note": info["note"],
-                "tags": info["tags"],
-                "family": fam,
-                "defaults": family_defaults(fam),
-            })
-        state["checkpoints"] = cps
-    except Exception:  # noqa: BLE001
-        pass
-    return state
-
-
-# --------------------------------------------------------------------------
-# IndexTTS control
-# --------------------------------------------------------------------------
-_tts_spawning = 0.0
-
 
 def tts_voices() -> list[dict]:
     """Reference voices offered for cloning.
@@ -1290,6 +1308,7 @@ def model_download(mid: str) -> dict:
 
 
 def sd_start() -> dict:
+    return {"ok": False, "message": "SD 后端已废弃，改用 Qwen 图像"}
     r"""Start the SD WebUI with --api, unloading the language models first.
 
     Runs the bundle's own python\python.exe directly. Calling webui.bat instead
@@ -1321,6 +1340,7 @@ def sd_start() -> dict:
 
 
 def sd_stop() -> dict:
+    return {"ok": True, "message": "SD 后端已废弃"}
     global _sd_spawning  # noqa: PLW0603
     killed = kill_port(SD["port"])
     _sd_spawning = 0.0
@@ -1330,6 +1350,7 @@ def sd_stop() -> dict:
 
 
 def sd_interrupt() -> dict:
+    return {"ok": True, "message": "SD 后端已废弃"}
     """Tell SD to stop the running generation (/sdapi/v1/interrupt).
 
     SD keeps working on the current txt2img request until it finishes or is
@@ -1457,6 +1478,7 @@ def export_chat(chat_id: str = "") -> dict:
 
 
 def sd_save(payload: dict) -> dict:
+    return {"ok": False, "message": "SD 后端已废弃"}
     """Write a generated picture to the outputs folder so it can be kept.
 
     Accepts a data URL plus a filename; the filename is sanitised because this
@@ -1496,6 +1518,7 @@ def sd_save(payload: dict) -> dict:
 
 
 def sd_select(payload: dict) -> dict:
+    return {"ok": False, "message": "SD 后端已废弃"}
     """Switch the live SD checkpoint. This is a one-way load and takes ~30 s.
 
     The old checkpoint stays resident until the new one has been loaded by the
@@ -1524,6 +1547,7 @@ def sd_select(payload: dict) -> dict:
 
 
 def sd_translate(text: str) -> str:
+    return text
     """Translate Chinese to English with our local CPU translation service.
 
     The service (translator.py) runs opus-mt-zh-en on the CPU: fully offline,
@@ -1809,6 +1833,7 @@ def stt_probe() -> dict:
     return state
 
 def controlnet_models() -> list[dict]:
+    return []
     """Which ControlNet models actually exist on disk.
 
     Reading the directory beats trusting the hard-coded table: the user may have
@@ -1832,6 +1857,7 @@ def controlnet_models() -> list[dict]:
 
 
 def _controlnet_args(payload: dict) -> tuple[list, str]:
+    return [], ""
     """Build the alwayson_scripts block for ControlNet.
 
     Returns (alwayson_scripts, error). An empty list means "plain txt2img".
@@ -1880,6 +1906,7 @@ def _controlnet_args(payload: dict) -> tuple[list, str]:
 
 
 def sd_generate(payload: dict) -> dict:
+    return {"ok": False, "message": "SD 后端已废弃，改用 Qwen 图像"}
     """POST to the SD txt2img API and return the decoded images."""
     port = SD["port"]
     if not port_open(port):
@@ -2208,6 +2235,19 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001 - logging must never break a response
             pass
 
+    def handle_error(self, request, client_address):
+        stream = getattr(self.server, "log_stream", None) or sys.stderr
+        if stream is None:
+            return
+        try:
+            import traceback
+            stream.write(f"\n!!! Handler crash on {self.path} from {client_address} !!!\n")
+            traceback.print_exc(file=stream)
+            stream.write("\n")
+            stream.flush()
+        except Exception:
+            pass
+
     # -- helpers ---------------------------------------------------------
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -2241,27 +2281,36 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path == "/api/state":
-            self._json({
-                "models": [probe(c) for c in MODELS.values()],
-                "sd": sd_probe(),
-                "tts": tts_probe(),
-                "stt": stt_probe(),
-                "comfy": comfy_probe(),
-                # the size->steps/cfg table, so the UI can follow it when the
-                # user changes resolution instead of guessing
-                "qwenPresets": [
-                    {"key": k, "width": w, "height": h, "steps": st, "cfg": c, "label": lb}
-                    for k, w, h, st, c, lb in comfy_backend.QWEN_PRESETS
-                ],
-                "hub": {"port": PORT, "name": APP_NAME,
-                        "version": APP_VERSION,
-                        # configuration mistakes worth showing in the UI
-                        "problems": config_problems()},
-            })
+            try:
+                self._json({
+                    "models": [probe(c) for c in MODELS.values()],
+                    "sd": sd_probe(),
+                    "tts": tts_probe(),
+                    "stt": stt_probe(),
+                    "comfy": comfy_probe(),
+                    # the size->steps/cfg table, so the UI can follow it when the
+                    # user changes resolution instead of guessing
+                    "qwenPresets": [
+                        {"key": k, "width": w, "height": h, "steps": st, "cfg": c, "label": lb}
+                        for k, w, h, st, c, lb in comfy_backend.QWEN_PRESETS
+                    ],
+                    "hub": {"port": PORT, "name": APP_NAME,
+                            "version": APP_VERSION,
+                            # configuration mistakes worth showing in the UI
+                            "problems": config_problems()},
+                })
+            except Exception as exc:
+                import traceback
+                stream = getattr(self.server, "log_stream", None) or sys.stderr
+                if stream:
+                    stream.write(f"\n!!! /api/state CRASH !!!\n")
+                    traceback.print_exc(file=stream)
+                    stream.flush()
+                self._json({"error": f"state build crash: {exc}"}, 500)
         elif path == "/api/log":
             self._serve_log()
         elif path == "/api/sd/log":
-            self._serve_file_log(SD["log"])
+            self._json({"ok": False, "message": "SD 后端已废弃"})
         elif path == "/api/tts/log":
             self._serve_file_log(TTS["log"], label="tts")
         elif path == "/api/comfy/log":
@@ -2352,36 +2401,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(tts_speak(payload if isinstance(payload, dict) else {}))
         elif path == "/api/sd/start":
-            with _spawn_lock:
-                self._json(sd_start())
+            self._json({"ok": False, "message": "SD 后端已废弃，改用 Qwen 图像"})
         elif path == "/api/sd/select":
-            try:
-                payload = json.loads(body or b"{}")
-            except Exception:  # noqa: BLE001
-                self._json({"ok": False, "message": "bad payload"}, 400)
-                return
-            self._json(sd_select(payload if isinstance(payload, dict) else {}))
+            self._json({"ok": False, "message": "SD 后端已废弃"})
         elif path == "/api/sd/stop":
-            with _spawn_lock:
-                self._json(sd_stop())
+            self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/sd/generate":
-            try:
-                payload = json.loads(body or b"{}")
-            except Exception:  # noqa: BLE001
-                self._json({"ok": False, "message": "bad payload"}, 400)
-                return
-            self._json(sd_generate(payload if isinstance(payload, dict) else {}))
+            self._json({"ok": False, "message": "SD 后端已废弃，改用 Qwen 图像"})
         elif path == "/api/sd/save":
-            # save a generated picture next to the app, so it can be opened
-            # and kept rather than living only inside the browser tab
-            try:
-                payload = json.loads(body or b"{}")
-            except Exception:  # noqa: BLE001
-                self._json({"ok": False, "message": "bad payload"}, 400)
-                return
-            self._json(sd_save(payload if isinstance(payload, dict) else {}))
+            self._json({"ok": False, "message": "SD 后端已废弃"})
         elif path == "/api/sd/interrupt":
-            self._json(sd_interrupt())
+            self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/chats/export":
             try:
                 payload = json.loads(body or b"{}")
@@ -2585,7 +2615,13 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
-            pass
+            # Client disconnected; close upstream conn explicitly so the
+            # llama-server socket releases immediately instead of waiting
+            # for the finally block on a dying thread.
+            try:
+                conn.close()
+            except Exception:
+                pass
         finally:
             conn.close()
 
