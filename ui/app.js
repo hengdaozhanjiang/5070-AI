@@ -4331,7 +4331,8 @@ function bind() {
   // clear the prompt fields (and forget the stored draft)
   $('#draw-clear').onclick = () => {
     $('#draw-prompt').value = '';
-    $('#draw-neg').value = '';
+    const negEl = $('#draw-neg');
+    if (negEl) negEl.value = '';
     state.settings.drawPrompt = '';
     state.settings.drawNegative = '';
     saveSettings();
@@ -4377,13 +4378,18 @@ function bind() {
     }
     try {
       const [w, h] = currentSize().split('x').map(Number);
+      // SD 时代的 neg/cfg/seed 控件已从面板移除，这里安全取数，
+      // DOM 不存在时传 undefined，generateImage 会走 Qwen 默认值。
+      const negEl = $('#draw-neg');
+      const cfgEl = $('#draw-cfg');
+      const seedEl = $('#draw-seed');
       const r = await generateImage({
         prompt: $('#draw-prompt').value,
-        negative: $('#draw-neg').value,
+        negative: negEl ? negEl.value : '',
         size: currentSize(),
-        steps: Number($('#draw-steps').value) || 28,
-        cfg: Number($('#draw-cfg').value) || 7,
-        seed: Number($('#draw-seed').value),
+        steps: Number($('#draw-steps').value) || 8,
+        cfg: cfgEl ? (Number(cfgEl.value) || 7) : undefined,
+        seed: seedEl ? Number(seedEl.value) : undefined,
         controlnet: cn || undefined,
       });
       const out = $('#draw-out');
