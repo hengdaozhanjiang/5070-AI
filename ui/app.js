@@ -1009,11 +1009,12 @@ function defaultModelId() {
 }
 
 function newChat(modelId) {
-  // No chat model can be loaded while SD or TTS holds the GPU, so a new
+  // No chat model can be loaded while TTS or ComfyUI holds the GPU, so a new
   // conversation belongs to whichever service is running. Tagging it correctly
   // keeps the sidebar honest and avoids a pointless model swap later.
+  // SD 后端已移除，所以不再有 'sd' 模型标签；绘图统一走 qwen/comfy。
   const auto = ttsReady() ? 'tts'
-    : (comfyReady() ? 'qwen' : (sdReady() ? 'sd' : defaultModelId()));
+    : (comfyReady() ? 'qwen' : defaultModelId());
   const model = modelId || auto;
   const chat = {
     id: uid(),
@@ -1404,15 +1405,20 @@ async function send(textOverride) {
     return;
   }
 
+  // SD 后端已移除（改用 Qwen-Image via ComfyUI）。这里的 drawAsk 路由
+  // 以前会把带"画""绘制"的中文发给 sd_generate，现在应该把同一个请求
+  // 交给 qwenInChat；SD 后端只剩下 sdReady() 这条路径，实际走不到了。
   const drawAsk = parseDrawRequest(text);
-  const sdMode = sdReady() && !images.length;
-  if (!images.length && (sdMode || drawAsk)) {
+  const sdMode = false;   // sdReady() && !images.length; —— 后端已废弃 SD
+  if (!images.length && drawAsk) {
     if (state.drawing) return;
     state.drawing = true;
     input.value = '';
     autoGrow();
     try {
-      await drawInChat(chat, drawAsk || { prompt: text }, text);
+      // 优先给 Qwen；ComfyUI 没起再回退到聊天模型
+      if (comfyReady()) await qwenInChat(chat, drawAsk.prompt);
+      else await streamRound(chat, { content: text }, null);
     } finally {
       state.drawing = false;
     }
