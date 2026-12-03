@@ -2153,9 +2153,12 @@ def _read_chats_unlocked() -> dict:
         return {"current": None, "chats": []}
 
 
-def read_chats() -> dict:
+def read_chats(restore_images: bool = True) -> dict:
     with _chats_lock:
-        return _restore_images(_read_chats_unlocked())
+        raw = _read_chats_unlocked()
+        if not restore_images:
+            return raw
+        return _restore_images(raw)
 
 
 def merge_chats(incoming: dict) -> dict:
@@ -2330,7 +2333,9 @@ class Handler(BaseHTTPRequestHandler):
                         "comfy": job_snapshot("comfy"),
                         "download": job_snapshot("download")})
         elif path == "/api/chats":
-            self._json(read_chats())
+            qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+            no_images = "no-images" in qs.split("&")
+            self._json(read_chats(restore_images=not no_images))
         elif path.startswith("/audio/"):
             self._serve_audio(path[len("/audio/"):])
         elif path.startswith("/v1/"):

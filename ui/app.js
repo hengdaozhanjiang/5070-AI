@@ -3922,7 +3922,10 @@ function persist() {
 
 async function loadChats() {
   try {
-    const r = await fetch('/api/chats', { cache: 'no-store' });
+    // Initial load skips image restoration — that re-reads every stored PNG
+    // and base64-encodes it, which takes 10+ s on a chat with Qwen 图像
+    // history. The lazy image loader fills them in on demand.
+    const r = await fetch('/api/chats?no-images=true', { cache: 'no-store' });
     if (r.ok) {
       const data = await r.json();
       state.chats = (data.chats || []).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -4567,25 +4570,27 @@ async function boot() {
   bind();
   applyTheme();
   renderAll();
-  await loadChats();
-  renderAll();
 
-  // First connection: keep polling until the hub answers instead of failing
-  // once and showing "hub 断开". The first /api/state can block up to ~12s
-  // while ComfyUI / TTS probes time out; we also wait for the hub's own
-  // startup (serve_forever -> first request) to settle.
+  // --- Initial data load ---
+  // Do chats + state in parallel. /api/chats can take 10+ s because it
+  // re-encodes every stored image as a base64 data URL; /api/state takes
+  // ~3.5 s because comfy_probe blocks while ComfyUI is down. Running them
+  // serially meant the UI was blank for 14+ s on startup — which is exactly
+  // what the user was seeing ("hub 绿点亮了但版本号不出来").
   let connected = false;
-  const initDeadline = Date.now() + 15000;
+  const initDeadline = Date.now() + 20000;  // extended to cover both calls
   while (Date.now() < initDeadline) {
     try {
-      await pollState(true);
+      const [_, stateOk] = await Promise.all([
+        loadChats(),
+        pollState(true),
+      ]);
       connected = true;
       break;
     } catch { /* still booting — keep trying */ }
     await new Promise(r => setTimeout(r, 500));
   }
   if (!connected) {
-    // Give up but keep the 4s interval running — hub might come up later.
     $('#hub-dot').classList.add('off');
     $('#hub-text').textContent = 'hub 启动中…';
   }
