@@ -3070,19 +3070,21 @@ def open_window(url: str, profile_dir: str, block: bool = False) -> None:
         os.startfile(url)  # noqa: S606 - fall back to the default browser
 
 
-def _wait_then_open_browser(url: str, profile_dir: str, max_wait: float = 15.0) -> None:
+def _wait_then_open_browser(url: str, profile_dir: str, max_wait: float = 20.0) -> None:
     """Poll /api/state until the hub answers, then open the chat window.
 
     This avoids opening a blank tab during serve_forever() startup — the browser
-    would immediately hit /api/state, get ConnectionRefused, show "hub 断开",
-    and the user has to F5 refresh. We poll from the worker thread and only
-    call open_window once the HTTP round-trip succeeds.
+    would immediately hit /api/state, block on comfy_probe (~2.1s per call)
+    and tts_probe/stt_probe (~0.36s each), show "hub 断开" after a 4s fetch
+    timeout, and force the user to F5 refresh. We poll from the worker thread
+    with a 10s per-request timeout and only call open_window once the HTTP
+    round-trip actually succeeds.
     """
     deadline = time.time() + max_wait
     while time.time() < deadline:
         try:
             with urllib.request.urlopen(
-                    f"http://{HOST}:{PORT}/api/state", timeout=2) as r:
+                    f"http://{HOST}:{PORT}/api/state", timeout=10) as r:
                 if r.status == 200:
                     _dbg("hub ready — opening browser")
                     open_window(url, profile_dir)
