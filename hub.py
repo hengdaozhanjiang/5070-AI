@@ -259,7 +259,9 @@ def config_problems() -> list[str]:
     return out
 
 HTTP_TIMEOUT_DOWNLOAD = 3600      # one big prefill may take minutes
-_spawn_lock = threading.Lock()
+_spawn_lock = threading.RLock()   # re-entrant: Handler holds it, start_model,
+                                  # stop_model, _free_gpu can take it again
+                                  # on the same thread without deadlocking.
 
 
 # --------------------------------------------------------------------------
