@@ -2580,12 +2580,22 @@ class Handler(BaseHTTPRequestHandler):
         means the browser keeps serving stale JavaScript - which looks exactly
         like "the feature I just added is not showing up". Hashing the file
         content ties the URL to the code automatically.
+
+        The startup preflight in index.html emits the scripts via document.write
+        and references them as bare single-quoted strings ('app.js'), so we
+        rewrite those in-place too. Without this the preflight would inject
+        cacheable unversioned URLs and the browser keeps serving the stale JS.
         """
         text = html.decode("utf-8", "replace")
         for name in ("app.js", "markdown-speech.js", "browser-tts.js"):
             ver = self._asset_version(name)
             text = text.replace(f'<script src="{name}">',
                                 f'<script src="{name}?v={ver}">')
+            # Also rewrite the bare filename tokens used inside the preflight
+            # SCRIPTS array / document.write. Match the quoted token only, so
+            # ordinary text is left alone.
+            text = text.replace(f"'{name}'", f"'{name}?v={ver}'")
+            text = text.replace(f'"{name}"', f'"{name}?v={ver}"')
         return text.encode("utf-8")
 
     def _proxy(self, method: str, path: str, body: bytes | None = None):

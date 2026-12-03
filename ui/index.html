@@ -377,59 +377,61 @@
 <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
 
 <!--
-  Startup preflight — block all app JS from loading until the hub answers
-  cleanly. Without this, the race is:
+  Startup preflight — the ONLY reliable way to stop app.js from initialising
+  before the hub is ready.
 
-    1. hub_start.py opens Edge
-    2. Edge loads HTML + app.js
-    3. app.js runs init
-    4. init hits /api/state → hub not fully up yet → catch() → "hub 断开"
-    5. Even once hub IS up, the stale JS context from step 4 refuses to recover
-    6. User presses F5 — now it works
+  Why this works where async fetch / setTimeout failed:
+    * An inline <script> pauses the HTML parser while it runs.
+    * XMLHttpRequest with async=false blocks the whole thread until the hub
+      responds — so the parser cannot reach the app.js <script> we inject below.
+    * We require TWO consecutive 200s (same stability check as hub_start.py)
+      before emitting the real script tags via document.write.
 
-  This preflight sits BEFORE every <script src> tag, so steps 2–4 never happen.
-  We poll /api/state from a blocking while loop; the HTML parser does not move
-  on to the next <script> until we explicitly document.write the actual tag
-  names. Maximum wait 30 s; if the hub is really dead we let the page load anyway
-  so at least the console error is visible.
+  If the hub is genuinely dead we give up after 30 s and load anyway, so the
+  page is not stuck forever.
 -->
 <script>
-(function waitForHub() {
-  const MAX = 30000;
-  const START = Date.now();
-  let cleanTicks = 0;
-  const scripts = [
+(function () {
+  var DEADLINE = Date.now() + 30000;
+  var SCRIPTS = [
     'vendor/purify.min.js',
     'vendor/marked.min.js',
     'markdown-speech.js',
     'browser-tts.js',
     'app.js'
   ];
-  function emitScripts() {
-    let html = '';
-    scripts.forEach(s => html += '<script src="' + s + '"><\/script>\n');
-    document.write(html);
-  }
-  async function tick() {
+  var clean = 0;
+
+  while (Date.now() < DEADLINE) {
+    var good = false;
     try {
-      const r = await fetch('/api/state', { cache: 'no-store' });
-      if (r.ok) {
-        cleanTicks++;
-        if (cleanTicks >= 2) { emitScripts(); return; }
-      } else {
-        cleanTicks = 0;
-      }
-    } catch (e) { cleanTicks = 0; }
-    if (Date.now() - START > MAX) { emitScripts(); return; }
-    setTimeout(tick, 400);
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/state', false);   // synchronous
+      xhr.send(null);
+      good = (xhr.status === 200);
+    } catch (e) {
+      good = false;
+    }
+
+    if (good) {
+      clean++;
+      if (clean >= 2) break;   // two clean ticks => hub is stable
+    } else {
+      clean = 0;
+    }
+
+    // Busy-wait ~300 ms before retrying. No setTimeout here: a timer would let
+    // the parser run past this script, defeating the whole purpose.
+    var wait = Date.now() + 300;
+    while (Date.now() < wait) { /* spin */ }
   }
-  tick();
+
+  var html = '';
+  for (var i = 0; i < SCRIPTS.length; i++) {
+    html += '<script src="' + SCRIPTS[i] + '"><\/script>\n';
+  }
+  document.write(html);
 })();
 </script>
-<script src="vendor/purify.min.js"></script>
-<script src="vendor/marked.min.js"></script>
-<script src="markdown-speech.js"></script>
-<script src="browser-tts.js"></script>
-<script src="app.js"></script>
 </body>
 </html>
