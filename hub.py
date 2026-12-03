@@ -726,9 +726,12 @@ def stop_model(cfg: dict) -> dict:
 
 
 # --------------------------------------------------------------------------
-# Stable Diffusion control
+# Stable Diffusion control (legacy, kept only for _sd_spawning write targets)
 # --------------------------------------------------------------------------
 _sd_spawning = 0.0
+
+# IndexTTS spawning tracker (mirrors _sd_spawning above)
+_tts_spawning = 0.0
 
 
 # Display names and short notes for the four checkpoints. The real filenames
