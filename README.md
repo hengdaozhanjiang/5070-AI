@@ -1,10 +1,15 @@
 # 橙芯绘话（5070-AI）
 
-> **v1.7 是基本长期稳定版。**
+> **v1.7 基本稳定版（含 SD 后端下架 + 十项 bug 修复）**
 >
-> 功能已定型，接口和配置格式冻结。后续只修 bug，不加新功能。
-> 从 v1.3 起经过三轮实机修整（尺寸、画质、看图缩放），这个版本是
-> 目前验证最充分的一版：20 项浏览器端到端 + 35 项单元测试全过。
+> 绘图后端已从 SD WebUI 切换到 Qwen-Image (ComfyUI)，所有 SD 相关代码保留为 stub
+> 但不再执行。
+>
+> 本轮修复：启动参数透传、`pause` 卡住、cmd-box 杀不干净、BrokenPipe VRAM 泄漏、
+> Handler 异常被吞、可重入锁、孤儿进程清理等。
+>
+> 从 v1.3 起经过三轮实机修整（尺寸、画质、看图缩放），加上本轮的底层加固，
+> 这个版本是目前验证最充分的一版：20 项浏览器端到端 + 35 项单元测试全过。
 >
 > 升级不影响已有数据：对话、图片、预设都在原地，配置格式兼容。
 >
@@ -53,7 +58,7 @@ Qwen 图像（ComfyUI）和语言模型、TTS 也互斥——启动一个会自�
 - [三种工作模式](#三种工作模式)
 - [尺寸与宽高比](#尺寸与宽高比)
 - [看图](#看图)
-- [ControlNet 参考图（当前不可用）](#controlnet-参考图当前不可用)
+- [ControlNet 参考图（已随 SD 下线）](#controlnet-参考图已随-sd-下线)
 - [Qwen 图像（ComfyUI）](#qwen-图像comfyui)
 - [语音输入](#语音输入)
 - [快捷键](#快捷键)
@@ -109,12 +114,12 @@ copy config.example.json config.json
 {
   "llama_dir": "C:\\models\\llama",        // .bat 和 .gguf 所在目录
   "models": [
-    { "bat": "start-llama-server-9b.bat",  // 相对 llama_dir
-      "model": "your-model-9b.gguf",       // 相对 llama_dir
-      "port": 8082 }
+    { "id": "9b", "bat": "start-llama-server-9b.bat",
+      "model": "your-model-9b.gguf", "port": 8082 }
   ],
-  "sd":  { "dir": "C:\\AI\\sd-webui" },    // 留空则禁用绘图
-  "tts": { "dir": "C:\\AI\\index-tts" }    // 留空则禁用语音
+  "comfy": { "dir": "C:\\AI\\ComfyUI", "port": 8188, "enabled": true },
+  "sd":    { "enabled": false },            // SD 后端已废弃，保持 false
+  "tts":   { "dir": "C:\\AI\\index-tts", "enabled": true }
 }
 ```
 
@@ -134,7 +139,9 @@ python hub.py
 | IndexTTS2 | 没有语音功能，侧栏不显示语音卡片 |
 | opus-mt-zh-en | 中文提示词不自动翻译，需要直接写英文 |
 
-**关于依赖**：`hub.py` / `download.py` / `config.py` / `get-models.py` 是纯标准库，克隆下来就能跑。唯一有第三方依赖的是 `translator.py`（中文提示词翻译），它需要 `transformers`、`torch`、`sentencepiece`。默认会复用 SD 整合包自带的 Python 环境，那里通常已经有了；如果你没装 SD 又想用翻译，得自己准备一个带这些包的解释器，或者干脆不用翻译（直接用英文写提示词）。
+**关于依赖**：`hub.py` / `download.py` / `config.py` / `get-models.py` 是纯标准库，克隆下来就能跑。`translator.py`（中文提示词翻译）是唯一有第三方依赖的，需要 `transformers`、`torch`、`sentencepiece`。
+
+翻译服务已随 SD 一起下线——它原本借用 SD 的 Python 解释器，而且 Qwen 原生支持中文提示词，不再需要翻译。如果你还是想启用，得自己准备一个带这些包的解释器。
 
 翻译模型可以留空 `translator.model_dir`，首次运行时自动从 Hugging Face 下载（约 300MB）。
 
@@ -152,11 +159,12 @@ python hub.py
 
 ```bash
 set CHENGXIN_LLAMA_DIR=D:\models
-set CHENGXIN_SD_DIR=C:\AI\sd-webui
+set CHENGXIN_TTS_DIR=C:\AI\index-tts
 python hub.py
 ```
 
-可用变量：`CHENGXIN_HOST`、`CHENGXIN_PORT`、`CHENGXIN_LLAMA_DIR`、`CHENGXIN_SD_DIR`、`CHENGXIN_TTS_DIR`。
+可用变量：`CHENGXIN_HOST`、`CHENGXIN_PORT`、`CHENGXIN_LLAMA_DIR`、`CHENGXIN_TTS_DIR`。
+（旧的 `CHENGXIN_SD_DIR` 仍被 `config.py` 识别以兼容老环境变量，但 SD 后端已废弃。）
 
 **想接别的模型？** 改 `models` 数组就行，加一项就是一个新模型：
 
@@ -235,15 +243,8 @@ Hugging Face 直连慢的话，在配置里换成镜像：
 | IndexTTS2 | [index-tts/index-tts](https://github.com/index-tts/index-tts) | Windows 整合包需带 venv 和 checkpoints |
 | 翻译模型 | [Helsinki-NLP/opus-mt-zh-en](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) | cc-by-4.0，312MB，纯 CPU 运行 |
 
-**SD 的 checkpoint** 从 [CivitAI](https://civitai.com) 下载（注意该站部分内容需登录）：
-
-| 模型 | 地址 | 大小 |
-|---|---|---|
-| majicMIX realistic v7 | [models/43331](https://civitai.com/models/43331) | 1.99 GB |
-| Realistic Vision V2.0 | [models/4201](https://civitai.com/models/4201) | 1.99 GB |
-| AbyssOrangeMix3 (AOM3A2) | [models/122537](https://civitai.com/models/122537) | 1.99 GB |
-
-下好放进 `<SD目录>\models\Stable-diffusion\` 即可，绘图面板会自动列出。
+> 以前 SD WebUI 的 checkpoint 从 CivitAI 下载，现在 SD 后端已废弃，不再需要。
+> Qwen-Image 的权重由 `config.example.json` 里 `comfy` 段的三个文件指定。
 
 **默认配置使用的来源**
 
@@ -331,15 +332,14 @@ Hugging Face 直连慢的话，在配置里换成镜像：
 - 加载约 40 秒（Q4_K_M 19.7GB）
 - 用于长文分析、代码、复杂推理
 
-### SD 绘图（已卸载）
+### SD 绘图（已废弃）
 
-> 这个服务已经删掉了，`config.json` 里 `sd.enabled = false`，
-> 侧栏不显示卡片。原来的配置是端口 **7860**，指向 AUTOMATIC1111 或秋葉整合包。
-> 想恢复见[安装](#安装)。
+> SD WebUI 后端已废弃，7 个 `/api/sd/*` 路由全部短路返回「SD 后端已废弃」。
+> 原配置：端口 **7860**，AUTOMATIC1111 或秋葉整合包。侧栏不显示 SD 卡片。
 
 ### Qwen 图像（ComfyUI）
 
-- 端口 **8188**，独立进程，和 SD 互斥
+- 端口 **8188**，独立进程，和 llama 模型、TTS 互斥（同一张卡只能跑一个 GPU 服务）
 - 跑 Qwen-Image 2.1 Turbo，中文提示词直接可用
 - 需要单独装 ComfyUI，见[Qwen 图像](#qwen-图像comfyui)
 
@@ -368,7 +368,7 @@ Hugging Face 直连慢的话，在配置里换成镜像：
 │ ─────────────── │     对话 / 图片 / 音频     │
 │ 会话 导出 清理图│                            │
 │  TTS 会话一     │                            │
-│  SD  会话二     │                            │
+│  图像 会话二     │                            │
 │                 │  ┌──────────────────────┐ │
 │                 │  │ 输入框        发送 → │ │
 │ hub:8090 日志主题│  └──────────────────────┘ │
@@ -416,24 +416,22 @@ Hugging Face 直连慢的话，在配置里换成镜像：
 
 ### 绘图模式
 
-SD 启动后，新对话会直接变成绘图引导页（橙色主题）：
+ComfyUI (Qwen-Image) 启动后，新对话会直接变成绘图引导页（橙色主题）：
 
 ```
-        [ SD ]
-      画点什么
-  直接写画面描述，回车出图 · 当前模型 MajicMix v7
+       [ Qwen ]
+       画点什么
+  直接写画面描述，回车出图 · Qwen-Image 2.1 Turbo
 
   ┌─雨夜街头─┐ ┌─写实人像─┐
   ┌─风景大片─┐ ┌─二次元──┐
 
-  [打开绘图面板（改模型 / 尺寸 / 步数）]
+  [打开绘图面板（改尺寸 / 步数 / 提示词）]
 ```
 
 在输入框直接打字回车就出图，不用写「画一张」。图会出现在对话里，和时间、seed 一起保存。
 
-**绘图面板**可以调：提示词、反向提示词、尺寸、步数、CFG、种子、checkpoint。面板里的提示词会自动保存，下次打开还在，也有手动「保存提示词 / 清空」按钮。
-
-**中文提示词**：输入中文会自动用本地 CPU 翻译模型转成英文（`opus-mt-zh-en`，端口 8091，不占显存，0.5-1.7 秒）。翻译失败就用原文继续，不会卡住。
+**绘图面板**可以调：提示词、尺寸、步数、CFG、种子。面板里的提示词会自动保存，下次打开还在，也有手动「保存提示词 / 清空」按钮。Qwen-Image 原生支持中文提示词，不再需要翻译。
 
 ### 语音模式
 
@@ -530,50 +528,19 @@ latent 是目标尺寸的**一半**，且必须是 8 的倍数，所以**目标�
 
 ---
 
-## ControlNet 参考图（当前不可用）
+## ControlNet 参考图（已随 SD 下线）
 
-ControlNet 让生成的画面沿用你给的参考图的结构——姿势、轮廓、深度，而不是凭空生成。
+ControlNet 参考图引导已随 SD 后端一起下线。原来有 openpose / canny / depth / lineart / tile 等 10 种玩法，全部挂在 SD WebUI 的 `models/ControlNet/` 目录下，现在 SD 后端废弃，这些路径不再调用。
 
-**准备**（只需一次）：ControlNet 扩展和模型都装在 SD 那边，
-软件会自动扫描 `models/ControlNet/` 目录，列出你实际有的那些。
-
-**用法**：绘图面板里勾上「ControlNet 参考图」，选一张图，再选模型：
-
-| 模型 | 玩法 |
-|---|---|
-| `openpose` | 照着照片的人物骨骼摆姿势 |
-| `canny` | 保留轮廓线，换个画风重绘 |
-| `depth` | 保留前后空间关系 |
-| `lineart` / `anime` | 给线稿上色 |
-| `scribble` | 草图变成成品 |
-| `softedge` | 比 canny 更宽松的边缘 |
-| `seg` | 按语义色块分区上色 |
-| `normalbae` | 保留表面朝向 |
-| `mlsd` | 建筑和室内的直线结构 |
-| `tile` | 放大时补细节 |
-
-**两个参数**
-
-- **权重**（0-2）：参考图的影响力。0.5 是轻微引导，1.0 是完全跟随，1.5 以上可能压过提示词
-- **停止引导**（0.1-1）：生成到一半时松开参考图。0.6 左右能让前半段严格跟随、后半段自由发挥
-
-参考图会自动缩到 1024 像素再上传，微信里的原图也能直接用。
+Qwen-Image 当前不支持 ControlNet 风格的参考图条件输入。如果以后需要参考图引导，得等 ComfyUI 端出现适配 Qwen-Image 的 ControlNet 风格节点，或者重新启用 SD 后端。
 
 ---
 
 ## Qwen 图像（ComfyUI）
 
-除了 SD，还接了一套 **ComfyUI** 专门跑 Qwen-Image——SD WebUI 加载不了这类新架构的模型。
+绘图后端现在是 **ComfyUI + Qwen-Image 2.1 Turbo**。
 
-**为什么要两套**
-
-| | SD WebUI | ComfyUI |
-|---|---|---|
-| 能跑的模型 | SD1.5 / SDXL | 任意（含 Qwen-Image） |
-| 出图速度 | 17 秒（RealVisXL） | 2 秒（Qwen，热缓存） |
-| 中文提示词 | 要先翻译成英文 | **原生支持** |
-
-两者共用显卡，所以同一时间只能开一个。点「启动」会自动把另一个卸掉。
+> **为什么不用 SD WebUI？** SD WebUI 只支持 diffusers 架构的模型（SD1.5 / SDXL / SVD 等），加载不了 Qwen-Image 这类多模态新架构。ComfyUI 是节点式，插件生态覆盖更宽。
 
 **实测数据**（RTX 5070 12GB）
 
@@ -600,7 +567,6 @@ Qwen-Image 不是单个文件，需要三样东西：
 **许可证提醒**
 
 Qwen-Image 用的是 **Qwen Research License**，非商用。自己玩没问题，商用要单独申请。
-SDXL 那几个是 openrail++，可以商用。
 
 ---
 
@@ -667,7 +633,7 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 3. 你点确定后才真的卸载旧的、启动新的
 4. **发消息永远不会自动启动模型**。模型没跑就提示你去点启动
 
-这套逻辑在 `hub.py` 的 `_model_action()` 里，SD 和 TTS 也纳入检查。早期版本漏掉过 TTS，导致启动 9B 时把显存撑爆卡死——已修复。
+这套逻辑在 `hub.py` 的 `_model_action()` 里，ComfyUI 和 TTS 也纳入检查。早期版本漏掉过 TTS，导致启动 9B 时把显存撑爆卡死——已修复。
 
 ---
 
@@ -706,13 +672,23 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 | viewer 用 flex 居中 | 放大后左上角滚不到 | 改块级 + margin auto |
 | 缩放锚点用 scrollLeft | 图变大后光标下的位置会漂 | 用内容坐标反解 |
 | `image-rendering: pixelated` | 照片放大变方块噪点 | 改回 auto |
+| `start_model` 不传 profile/args 给 bat | `config.json` 改了参数完全不生效 | 改成 `cmd + %1 %2 %3` 形式透传 |
+| bat 文件末尾 `pause` | `pythonw` 后台启动后卡住等按键，模型永远加载不了 | 启动前设 `HUB_NOPAUSE=1` |
+| `_launch` 只返回 pid | 调用方不知道成功还是失败 | 返回 `{"ok","message","pid"}` |
+| `kill_port` 只扫端口 | cmd-box 进程树杀不死，残留 llama-server 挡 GPU | `taskkill /F /T cmd-box` 先杀，再扫端口 |
+| 没有 `kill_orphans` | hub 崩了后遗留 llama-server.exe 挡 GPU | 新增 `kill_orphans` 用 wmic 扫进程表 |
+| `_proxy` BrokenPipeError 不关 conn | 浏览器断连后 llama-server socket 还挂 1-3 秒 | 在 BrokenPipeError handler 加 `conn.close()` |
+| `_spawn_lock` 是 Lock 不是 RLock | Handler 外层持锁 + 内层函数再持锁 = 死锁 | 改成 RLock（可重入） |
+| Handler 异常被 ThreadingHTTPServer 吞 | 浏览器只看到「连接关闭」，查不到根因 | 加 `handle_error` + `/api/state` 外层 try/except |
+| `/api/sd/*` 路由还在调老函数 | 前端偶尔触发 SD 路径会报 500 | 全部 7 个路由短路返回废弃提示 |
+| `sd_probe` 还扫 sdapi/v1 | SD 已卸载，每次启动白等 8 秒超时 | 硬编码返回 enabled=False |
 
 ### 边界情况怎么处理的
 
 - **服务没启动**：提示「先点启动」，不会静默失败
 - **模型文件缺失**：明确告诉你缺哪一个，而不是打开面板后才报错
 - **下载中断**：保留 `.part`，重跑接着下（这版实测断过三次都没重头来）
-- **SD 新增模型**：需要重启 SD 才扫描到，界面会提示
+- **SD 新增模型**：SD 后端已废弃，这条不再适用
 - **同一提示词重复出图**：ComfyUI 有缓存，第二次几秒就好
 
 ### 已知限制（不是 bug，是取舍）
@@ -720,7 +696,6 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 | 限制 | 原因 | 影响 |
 |---|---|---|
 | Qwen 首次出图约 110 秒 | 要加载 10GB 权重 | 之后 2-20 秒 |
-| SDXL 切换模型约 150 秒 | 加载 6.5GB 权重 | 切换不频繁就没事 |
 | 语音识别 VAD 默认关闭 | onnxruntime 在部分 AMD CPU 上段错误 | 长静音也会送进模型 |
 | Qwen-Image 非商用 | 上游是 Qwen Research License | 商用需单独申请 |
 | 国内下载要镜像 | HuggingFace 直连不稳定 | 已内置 hf-mirror 支持 |
@@ -747,24 +722,15 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 
 ## 进度显示
 
-两个耗时任务都有实时进度条。
+绘图和语音两个耗时任务都有进度。
 
-### SD 绘图：真实百分比
+### Qwen 图像（ComfyUI）：WebSocket 推送
 
-SD 自带 `/sdapi/v1/progress` 接口。hub 在后台线程发起渲染，同时每 0.7 秒问一次进度，转发给界面。
+ComfyUI 在跑工作流时会通过 WebSocket 推送执行事件（节点开始、节点完成、进度）。hub 会订阅这路 WS，把每个节点的执行状态和 `current_step/max_step` 转成进度条显示给前端。
 
-实测曲线：
+首次出图时 `EmptySD3LatentImage` / `CLIPLoader` / `UNETLoader` 这些节点会占掉大部分时间（冷启动加载权重），进度条会长时间停在 0%，hub 会在这段时间显示「加载模型…」而不是让用户以为卡死。
 
-```
-  0.4s   2%   加载模型
- 81.2s   1%   加载模型        ← 换 checkpoint/加载权重，约 80 秒
- 94.2s  11%   scripts_txt2img
- 97.5s  38%
-100.5s  81%
-102.6s 100%   完成
-```
-
-加载权重那段进度不动，会显示「加载模型」而不是让人以为卡死。
+同一个提示词第二次出图通常 2-3 秒，ComfyUI 直接返回缓存结果，不会走完整进度。
 
 ### 实测速度
 
@@ -828,7 +794,7 @@ IndexTTS **不上报进度**（实测它的数据流只发心跳，没有 progre
 ├─ config.example.json 配置模板，复制成 config.json 再改
 ├─ download.py         模型下载器（断点续传 + 进度）
 ├─ get-models.py       命令行批量下载（聊天模型）
-├─ get-sd-model.py     下载 SD 模型（已卸载 SD，暂时用不到）
+├─ get-sd-model.py     下载 SD checkpoint（SD 后端已废弃，不再使用；保留文件仅供迁移参考）
 ├─ translator.py       中英翻译服务（opus-mt-zh-en，CPU）
 ├─ tts_launch.py       IndexTTS 启动包装（绕开 DLL 冲突）
 ├─ app.ico             主图标（橙子）
@@ -893,19 +859,20 @@ hub 在 `127.0.0.1:8090` 上提供这些接口：
 | POST | `/api/start` | 启动聊天模型 `{model, replace}` |
 | POST | `/api/stop` | 停止聊天模型 `{model}` |
 | POST | `/api/download` | 下载缺失的模型权重 `{model}` |
-| GET | `/api/progress` | 长任务的进度（sd / tts / download） |
-| POST | `/api/comfy/start` `/stop` | 启动/停止 Qwen 图像 |
-| POST | `/api/sd/select` | 切换 checkpoint `{name}` |
-| POST | `/api/sd/generate` | 出图 `{prompt, negative, width, height, steps, cfg, seed}` |
-| POST | `/api/sd/interrupt` | 中断当前渲染 |
-| POST | `/api/sd/save` | 保存图片到 outputs |
-| POST | `/api/tts/start` `/stop` | 启动/停止语音 |
-| POST | `/api/tts/speak` | 合成语音 `{text, voice}` |
-| POST | `/api/comfy/start` `/api/comfy/stop` | 启停 ComfyUI |
+| GET | `/api/progress` | 长任务的进度（comfy / tts / download） |
+| POST | `/api/comfy/start` `/api/comfy/stop` | 启动/停止 ComfyUI |
 | POST | `/api/comfy/generate` | Qwen-Image 出图 |
 | GET | `/api/comfy/log` | ComfyUI 日志 |
+| POST | `/api/sd/start` `/api/sd/stop` | → 已废弃，改用 `/api/comfy/*` |
+| POST | `/api/sd/select` | → 已废弃，改用 Qwen-Image |
+| POST | `/api/sd/generate` | → 已废弃，改用 `/api/comfy/generate` |
+| POST | `/api/sd/interrupt` | → 已废弃 |
+| POST | `/api/sd/save` | → 已废弃 |
+| GET | `/api/sd/log` | → 已废弃 |
+| POST | `/api/tts/start` `/stop` | 启动/停止语音 |
+| POST | `/api/tts/speak` | 合成语音 `{text, voice}` |
 | POST | `/api/stt` | 语音转文字（原始音频 body） |
-| GET | `/api/tts/log` `/api/sd/log` | 服务日志 |
+| GET | `/api/tts/log` | 语音合成日志 |
 | GET | `/api/chats` | 读会话 |
 | POST | `/api/chats` | 写会话（按 id 合并） |
 | POST | `/api/chats/export` | 导出 HTML `{id}` |
@@ -987,16 +954,13 @@ Chromium 会恢复它自己记的尺寸，命令行参数被忽略。必须在�
 解法是 `tts_launch.py` 在导入 torch 之前先导入 kaldifst，然后 `runpy` 跑真正的 `webui.py`。不改动原项目文件。
 
 **IndexTTS 端口冲突**
-它默认 7860，和 SD 完全一样。改成 7862。
+它默认 7860，和之前的 SD WebUI 以及早期 ComfyUI 端口都重叠。改成 7862。
 
 **Gradio 5 的 API 不是 `/api/predict`**
 分三步踩：
 1. 旧路径 404，实际是 `/gradio_api/call/<api_name>`
 2. 音频参数不能传路径字符串，必须是带 `meta._type` 的 FileData 对象
 3. 还不能直接引用本地文件——必须先 POST 到 `/gradio_api/upload` 拿服务端副本
-
-**SD 整合包的 `webui.bat` 不能直接调**
-它会创建一个空 venv 然后试图下载 2.4GB 的 torch，失败后窗口一闪就关。必须用 `python\python.exe` 直接跑 `launch.py`。
 
 **图标缓存 & BMP 字节序**
 `.ico` 全用 PNG 压缩帧时，资源管理器经常显示旧图标。标准做法是小尺寸用 BMP、只有 256 用 PNG。
@@ -1014,7 +978,7 @@ Chromium 会恢复它自己记的尺寸，命令行参数被忽略。必须在�
 ### ComfyUI / Qwen-Image
 
 **`TextEncodeQwenImage21` 自己就输出 latent**
-它返回 `(positive, negative, latent)` 三个值。按 SD 的习惯再接一个
+它返回 `(positive, negative, latent)` 三个值。按 SD 时代的老习惯再接一个
 `EmptyLatentImage` 喂给采样器，会报 `too many values to unpack (expected 4)`
 ——latent 的通道数不对。正确接法是直接用它的第三个输出。
 
