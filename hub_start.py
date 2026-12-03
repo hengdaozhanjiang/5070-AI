@@ -107,9 +107,46 @@ def _fetch_state(port: int, timeout: float = 3.0) -> dict | None:
         return None
 
 
+def _kill_old_chat_window() -> None:
+    """Kill any lingering Edge --app=127.0.0.1:8090 window.
+
+    If the user closed the hub but kept the chat browser open, that window
+    is stale: its JS already concluded "hub 断开" and even if the hub comes
+    back the old setInterval context can be in a weird state. Better to
+    start fresh — edge will restore the window geometry from its profile.
+    """
+    if os.name != "nt":
+        return
+    try:
+        # Find Edge processes whose command line mentions 127.0.0.1:8090
+        result = subprocess.run(
+            ["wmic", "process", "where",
+             "name='msedge.exe' and commandline like '%127.0.0.1%' and commandline like '%--app=%'",
+             "get", "processid", "/format:csv"],
+            capture_output=True, text=True, timeout=5,
+        )
+        for line in result.stdout.strip().splitlines():
+            line = line.strip()
+            if not line or line.startswith("Node"):
+                continue
+            # CSV format: node,ProcessId
+            pid = line.split(",")[-1]
+            if pid.isdigit():
+                subprocess.run(
+                    ["taskkill", "/F", "/PID", pid],
+                    capture_output=True, timeout=3,
+                )
+    except Exception:
+        pass
+
+
 def _open_browser(port: int, panel: str) -> None:
     suffix = f"#{panel}" if panel else ""
     url = f"http://{HOST}:{port}/{suffix}"
+
+    # Always start fresh — the old window might still show "hub 断开"
+    _kill_old_chat_window()
+    time.sleep(0.5)  # let Edge fully exit before respawning
 
     try:
         import hub as hubmod
