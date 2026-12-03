@@ -4569,7 +4569,26 @@ async function boot() {
   renderAll();
   await loadChats();
   renderAll();
-  await pollState();
+
+  // First connection: keep polling until the hub answers instead of failing
+  // once and showing "hub 断开". The first /api/state can block up to ~12s
+  // while ComfyUI / TTS probes time out; we also wait for the hub's own
+  // startup (serve_forever -> first request) to settle.
+  let connected = false;
+  const initDeadline = Date.now() + 15000;
+  while (Date.now() < initDeadline) {
+    try {
+      await pollState(true);
+      connected = true;
+      break;
+    } catch { /* still booting — keep trying */ }
+    await new Promise(r => setTimeout(r, 500));
+  }
+  if (!connected) {
+    // Give up but keep the 4s interval running — hub might come up later.
+    $('#hub-dot').classList.add('off');
+    $('#hub-text').textContent = 'hub 启动中…';
+  }
   renderAll();
   setInterval(() => pollState(), 4000);
   autoGrow();

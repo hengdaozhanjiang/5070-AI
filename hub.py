@@ -3070,6 +3070,30 @@ def open_window(url: str, profile_dir: str, block: bool = False) -> None:
         os.startfile(url)  # noqa: S606 - fall back to the default browser
 
 
+def _wait_then_open_browser(url: str, profile_dir: str, max_wait: float = 15.0) -> None:
+    """Poll /api/state until the hub answers, then open the chat window.
+
+    This avoids opening a blank tab during serve_forever() startup — the browser
+    would immediately hit /api/state, get ConnectionRefused, show "hub 断开",
+    and the user has to F5 refresh. We poll from the worker thread and only
+    call open_window once the HTTP round-trip succeeds.
+    """
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(
+                    f"http://{HOST}:{PORT}/api/state", timeout=2) as r:
+                if r.status == 200:
+                    _dbg("hub ready — opening browser")
+                    open_window(url, profile_dir)
+                    return
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(0.25)
+    _dbg(f"hub did not answer within {max_wait}s — opening browser anyway")
+    open_window(url, profile_dir)
+
+
 def port_in_use(port: int) -> bool:
     return port_open(port)
 
@@ -3141,8 +3165,14 @@ def main() -> int:
     on_close = None if args.keep_after_close else (lambda: on_window_closed(httpd))
 
     if not args.no_browser:
-        threading.Timer(0.6, open_window,
-                        args=(url, os.path.join(HERE, "data", "edge-profile"))).start()
+        # Probe /api/state before opening the window. Browser rapid refresh was
+        # the main trigger for the ConnectionAbortedError stack traces — the
+        # socket would be closed before the hub finished writing. This avoids
+        # opening a blank tab that then has to reconnect / auto-reload.
+        _dbg("waiting for hub to answer before opening browser")
+        threading.Thread(target=_wait_then_open_browser,
+                         args=(url, os.path.join(HERE, "data", "edge-profile")),
+                         daemon=True).start()
         if on_close:
             threading.Thread(target=watch_geometry,
                              kwargs={"on_close": on_close}, daemon=False).start()
