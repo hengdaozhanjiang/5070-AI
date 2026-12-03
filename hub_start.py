@@ -141,16 +141,33 @@ def _kill_old_chat_window() -> None:
 
 
 def _open_browser(port: int, panel: str) -> None:
+    """Launch the chat window — twice.
+
+    1. Kill any stale Edge --app window first (focus_app_window in open_window
+       would just bring that back up with its "hub 断开" state and never reload).
+    2. Open browser, wait a beat for it to actually load HTML/JS, then kill it
+       again. This forces a cold start on the next open — no stale JS context,
+       no lingering error state from a previous broken session.
+    3. Open for real. By this point hub.py has already answered cleanly for
+       two consecutive probes, so the app loads straight into a valid state.
+    """
     suffix = f"#{panel}" if panel else ""
     url = f"http://{HOST}:{port}/{suffix}"
 
-    # Always start fresh — the old window might still show "hub 断开"
     _kill_old_chat_window()
-    time.sleep(0.5)  # let Edge fully exit before respawning
+    time.sleep(1.0)  # let Edge fully exit before respawning
 
     try:
         import hub as hubmod
         profile_dir = os.path.join(HERE, "data", "edge-profile")
+
+        # --- First open: let it load, then kill it ---
+        hubmod.open_window(url, profile_dir, block=False)
+        time.sleep(4.0)   # enough for HTML + app.js to hit hub's static endpoints
+        _kill_old_chat_window()
+        time.sleep(1.5)   # let this instance fully die too
+
+        # --- Second open: fresh JS context, clean state ---
         hubmod.open_window(url, profile_dir, block=False)
     except Exception:
         import webbrowser
