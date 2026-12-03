@@ -632,10 +632,6 @@ function renderChips() {
   } else if (qwenOn) {
     $('#chip-model').textContent = 'Qwen 绘图';
     $('#chip-ctx').textContent = 'Qwen-Image Turbo';
-  } else if (sdOn) {
-    $('#chip-model').textContent = 'SD 绘图';
-    $('#chip-ctx').textContent = ((state.sd && state.sd.model) || '')
-      .split(' [')[0].replace(/\.(safetensors|ckpt)$/i, '').slice(0, 26);
   } else if (speakThread) {
     $('#chip-model').textContent = '语音 · 已停';
     const spokenCount = (state.chat ? state.chat.messages : [])
@@ -644,9 +640,6 @@ function renderChips() {
   } else if (qwenChat) {
     $('#chip-model').textContent = 'Qwen 绘图 · 已停';
     $('#chip-ctx').textContent = `${countImages('qwen')} 张生成图`;
-  } else if (picChat) {
-    $('#chip-model').textContent = 'SD 绘图 · 已停';
-    $('#chip-ctx').textContent = `${countImages('sd')} 张生成图`;
   } else {
     $('#chip-model').textContent = m ? (m.port ? `${m.short} · :${m.port}` : m.short) : '—';
     $('#chip-ctx').textContent = m ? `ctx ${fmtCtx(m.n_ctx || m.ctx)}` : 'ctx —';
@@ -669,7 +662,7 @@ function renderChips() {
   } else if (qwenChat) {
     $('#hint').textContent = '这是 Qwen 绘图对话 · 想再画请先启动 Qwen 图像';
   } else if (picChat) {
-    $('#hint').textContent = '这是绘图对话 · 想再画请先启动 SD';
+    $('#hint').textContent = '这是绘图对话 · 想再画请先启动 Qwen 图像';
   } else {
     $('#hint').textContent = m
       ? (m.up ? `${m.label} 就绪 · 支持图片` : `${m.label} 未启动，先点左侧“启动”`)
@@ -682,7 +675,7 @@ function renderChips() {
     else if (qwenOn) input.placeholder = '描述你想要的画面，回车出图（中文直接可用）';
     else if (sdOn) input.placeholder = '描述画面，回车出图';
     else if (qwenChat) input.placeholder = 'Qwen 已停止，启动后可继续画；也可直接给模型发消息';
-    else if (picChat) input.placeholder = 'SD 已停止，启动后可继续画；也可直接给模型发消息';
+    else if (picChat) input.placeholder = '绘图服务已停止，启动 Qwen 图像后可继续画；也可直接给模型发消息';
     else input.placeholder = '给本地模型发消息…  （Enter 发送，Shift+Enter 换行，可粘贴或拖入图片）';
   }
 
@@ -1089,8 +1082,8 @@ function appendSdResult(chat, prompt, result, elapsedMs, regen, backend = 'sd') 
   // Qwen messages carry model "qwen" so the conversation is tagged with the
   // right label, and the bubble reuses the same layout as an SD drawing.
   const isQwen = backend === 'qwen';
-  const who = isQwen ? 'Qwen 图像' : 'Stable Diffusion';
-  const short = isQwen ? 'QI' : 'SD';
+  const who = isQwen ? 'Qwen 图像' : '绘图';
+  const short = isQwen ? 'QI' : '图';
   const colour = isQwen ? '#c084fc' : '#ffa83d';
   const msg = {
     role: 'assistant', content: '', model: isQwen ? 'qwen' : 'sd',
@@ -1191,8 +1184,8 @@ function appendSdError(el, message) {
   line.className = 'statusline error';
   line.innerHTML = `<span>${escapeHtml(message)}</span>`;
   const b = document.createElement('button');
-  b.textContent = '启动 SD';
-  b.onclick = () => startSd();
+  b.textContent = '启动 Qwen 图像';
+  b.onclick = () => startComfy();
   line.appendChild(b);
   host.appendChild(line);
 }
@@ -1206,9 +1199,9 @@ async function drawInChat(chat, ask, originalText) {
   el.className = 'msg assistant';
   el.style.setProperty('--mcolor', '#ffa83d');
   el.innerHTML = `
-    <div class="avatar">SD</div>
+    <div class="avatar">图</div>
     <div class="body">
-      <div class="who"><b>Stable Diffusion</b><span class="time">刚刚</span></div>
+      <div class="who"><b>Qwen 图像</b><span class="time">刚刚</span></div>
       <div class="bubble md"><div class="text"><span class="thinking"><i></i><i></i><i></i> 正在画…</span></div></div>
       <div class="msg-foot"></div>
     </div>`;
@@ -2701,7 +2694,7 @@ function bindQuickGen() {
 function renderQuickGen() {
   const box = $('#quick-gen');
   if (!box) return;
-  const drawing = comfyReady() || sdReady() || state.drawBackend === 'comfy';
+  const drawing = comfyReady() || state.drawBackend === 'qwen' || state.drawBackend === 'comfy';
   box.hidden = !drawing;
   if (!drawing) return;
 
@@ -3329,38 +3322,18 @@ function openQwen(prefill) {
   setTimeout(() => $('#draw-prompt').focus(), 120);
 }
 function openDraw(prefill) {
-  state.drawBackend = 'sd';
+  state.drawBackend = 'qwen';
   const title = $('#draw-title');
-  if (title) title.textContent = 'SD 绘图';
-  const cn = $('#draw-cn-on');
-  if (cn) {
-    const block = cn.closest('.cn-block');
-    if (block) block.hidden = false;
-  }
-  const cp = $('#draw-ckpts');
-  if (cp) cp.hidden = false;
-  renderControlnetModels();
-  if (state.cnImage) showControlPreview(state.cnImage);
-  const modal = $('#draw-modal');
-  // Order matters twice over:
-  //   1. the <select> must contain the options before a value can be assigned,
-  //      so applyFamilyDefaults (which rebuilds them) has to come first;
-  //   2. it ends with saveDrawDraft(), so the saved draft has to be re-applied
-  //      afterwards or the family defaults would overwrite the user's numbers.
-  const sizeSnap = snapshotSizeSettings();
-  const cur = ((state.sd && state.sd.checkpoints) || []).find(
-    c => sameCheckpoint(c.name, sdCurrentName()));
-  applyFamilyDefaults(cur || null);
-  restoreSizeSettings(sizeSnap);
-  if (prefill == null) restoreDrawDraft();
+  if (title) title.textContent = 'Qwen 绘图';
   if (prefill != null) $('#draw-prompt').value = prefill;
-  renderDrawCheckpoints();
+  restoreDrawDraft();
   bindSizeInputs();
   syncSizeUi();
   showDrawSavedAt();
-  $('#draw-status').textContent = sdReady() ? '' : sdHint();
+  $('#draw-status').textContent = '';
+  const modal = $('#draw-modal');
   modal.classList.add('open');
-  if (!state.sdSwitching) setTimeout(() => $('#draw-prompt').focus(), 120);
+  setTimeout(() => $('#draw-prompt').focus(), 120);
 }
 
 /* ---------------------------------------------------------------- 语音输入
@@ -3557,7 +3530,7 @@ async function generateImage(opts = {}) {
   // was opened, so a new conversation (or typing straight into the box) would
   // use a stale value. Decide from what is actually running instead - the two
   // never coexist, so the running one is the only one that can answer.
-  const useQwen = comfyReady() || (!sdReady() && state.drawBackend === 'comfy');
+  const useQwen = comfyReady() || state.drawBackend === 'qwen' || state.drawBackend === 'comfy';
   if (useQwen) {
     if (!((state.comfy || {}).ready)) {
       toast('Qwen 图像没就绪', 'err');
