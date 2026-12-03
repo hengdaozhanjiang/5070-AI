@@ -2334,7 +2334,11 @@ class Handler(BaseHTTPRequestHandler):
                         "download": job_snapshot("download")})
         elif path == "/api/chats":
             qs = self.path.split("?", 1)[1] if "?" in self.path else ""
-            no_images = "no-images" in qs.split("&")
+            # Parse query string manually — "no-images=true" → strip the value
+            no_images = any(
+                (kv.split("=", 1)[0] == "no-images")
+                for kv in qs.split("&") if kv
+            )
             self._json(read_chats(restore_images=not no_images))
         elif path.startswith("/audio/"):
             self._serve_audio(path[len("/audio/"):])
