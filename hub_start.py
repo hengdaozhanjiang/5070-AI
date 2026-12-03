@@ -150,40 +150,12 @@ def _kill_old_chat_window() -> None:
             pass
 
 
-def _send_f5(port: int) -> None:
-    """Wait for the app window to appear, then press F5 once.
-
-    The window is opened right after the hub answers cleanly, but the very
-    first page load can still race the hub's first few probes. One F5, a few
-    seconds in, lands the page against a fully-ready hub — exactly what the
-    user does by hand today. Runs on a background thread so it never blocks
-    the splash from closing.
-    """
-    if os.name != "nt":
-        return
-    time.sleep(3.5)  # let Edge finish loading the first page
-    try:
-        import hub as hubmod
-        hwnd = hubmod._find_app_window(timeout=6.0)
-        if not hwnd:
-            return
-        import ctypes
-        user32 = ctypes.windll.user32
-        user32.SetForegroundWindow(hwnd)
-        time.sleep(0.3)
-        VK_F5 = 0x74
-        KEYEVENTF_KEYUP = 0x0002
-        user32.keybd_event(VK_F5, 0, 0, 0)
-        user32.keybd_event(VK_F5, 0, KEYEVENTF_KEYUP, 0)
-    except Exception:
-        pass
-
-
 def _open_browser(port: int, panel: str) -> None:
-    """Open the chat window once, then auto-refresh it a few seconds later.
+    """Open the chat window once.
 
-    The refresh is the whole fix: the first load can race the hub, and the
-    one F5 lands it on a ready hub. No process-killing, no preflight tricks.
+    The auto-refresh is handled by an inline script inside index.html itself
+    (location.reload() after 2.5s, once per window), so nothing here depends
+    on window focus or key injection.
     """
     suffix = f"#{panel}" if panel else ""
     url = f"http://{HOST}:{port}/{suffix}"
@@ -198,9 +170,6 @@ def _open_browser(port: int, panel: str) -> None:
     except Exception:
         import webbrowser
         webbrowser.open(url)
-
-    # Refresh on a background thread; the splash closes immediately.
-    threading.Thread(target=_send_f5, args=(port,), daemon=True).start()
 
 
 def _pick_stage(value: int) -> tuple[int, str]:

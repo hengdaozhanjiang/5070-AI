@@ -376,62 +376,21 @@
 
 <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
 
-<!--
-  Startup preflight — the ONLY reliable way to stop app.js from initialising
-  before the hub is ready.
-
-  Why this works where async fetch / setTimeout failed:
-    * An inline <script> pauses the HTML parser while it runs.
-    * XMLHttpRequest with async=false blocks the whole thread until the hub
-      responds — so the parser cannot reach the app.js <script> we inject below.
-    * We require TWO consecutive 200s (same stability check as hub_start.py)
-      before emitting the real script tags via document.write.
-
-  If the hub is genuinely dead we give up after 30 s and load anyway, so the
-  page is not stuck forever.
--->
 <script>
+// 启动时自动刷新一次。首次加载可能抢在 hub 就绪之前，导致界面空白。
+// 用 sessionStorage 保证每个窗口只自动刷一次，不会死循环。
 (function () {
-  var DEADLINE = Date.now() + 30000;
-  var SCRIPTS = [
-    'vendor/purify.min.js',
-    'vendor/marked.min.js',
-    'markdown-speech.js',
-    'browser-tts.js',
-    'app.js'
-  ];
-  var clean = 0;
-
-  while (Date.now() < DEADLINE) {
-    var good = false;
-    try {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', '/api/state', false);   // synchronous
-      xhr.send(null);
-      good = (xhr.status === 200);
-    } catch (e) {
-      good = false;
-    }
-
-    if (good) {
-      clean++;
-      if (clean >= 2) break;   // two clean ticks => hub is stable
-    } else {
-      clean = 0;
-    }
-
-    // Busy-wait ~300 ms before retrying. No setTimeout here: a timer would let
-    // the parser run past this script, defeating the whole purpose.
-    var wait = Date.now() + 300;
-    while (Date.now() < wait) { /* spin */ }
-  }
-
-  var html = '';
-  for (var i = 0; i < SCRIPTS.length; i++) {
-    html += '<script src="' + SCRIPTS[i] + '"><\/script>\n';
-  }
-  document.write(html);
+  try {
+    if (sessionStorage.getItem('chengxin-boot-refreshed') === '1') return;
+    sessionStorage.setItem('chengxin-boot-refreshed', '1');
+  } catch (e) { return; }
+  setTimeout(function () { location.reload(); }, 2500);
 })();
 </script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="markdown-speech.js"></script>
+<script src="browser-tts.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
