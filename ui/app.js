@@ -4342,9 +4342,6 @@ function bind() {
   };
 
   // ---- drawing panel
-  $('#draw-cfg').addEventListener('input', () => {
-    $('#draw-cfg-val').textContent = Number($('#draw-cfg').value).toFixed(1);
-  });
   const cancelBtn = $('#draw-cancel');
   if (cancelBtn) {
     cancelBtn.onclick = async () => {
@@ -4593,6 +4590,22 @@ async function boot() {
   if (!connected) {
     $('#hub-dot').classList.add('off');
     $('#hub-text').textContent = 'hub 启动中…';
+
+    // Startup resilience: if this is the FIRST load of this window and the
+    // hub never answered, reload once. The hub may have finished booting in
+    // the meantime (it was still probing models when we first hit it). A
+    // sessionStorage flag guarantees we only do this once per window, so a
+    // genuinely-dead hub never traps us in a reload loop.
+    let retried = false;
+    try { retried = sessionStorage.getItem('chengxin-startup-retried') === '1'; }
+    catch { retried = true; }  // sessionStorage unavailable → don't risk a loop
+    if (!retried) {
+      try { sessionStorage.setItem('chengxin-startup-retried', '1'); } catch {}
+      location.reload();
+      return;
+    }
+  } else {
+    try { sessionStorage.removeItem('chengxin-startup-retried'); } catch {}
   }
   renderAll();
   setInterval(() => pollState(), 4000);
