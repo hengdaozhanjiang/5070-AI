@@ -1019,6 +1019,7 @@ function newChat(modelId) {
   };
   state.chats.unshift(chat);
   state.chat = chat;
+  state.drawBackend = '';   // 新对话不属于绘图模式，清除残留的后端标记
   persist();
   // A fresh conversation in a drawing mode must not inherit whatever cfg the
   // last SD-style session left in the controls; reset to the drawing backend's
@@ -1042,6 +1043,7 @@ function openChat(id) {
   if (!c) return;
   if (state.streaming) stopStream();
   state.chat = c;
+  state.drawBackend = '';   // 切换会话不属于绘图模式，清除残留后端标记
   renderAll();
 }
 
