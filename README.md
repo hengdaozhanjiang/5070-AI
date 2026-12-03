@@ -1,19 +1,12 @@
 # 橙芯绘话（5070-AI）
 
-> **v1.7 基本稳定版（含 SD 后端下架 + 十项 bug 修复）**
+> **v1.8**
 >
-> 绘图后端已从 SD WebUI 切换到 Qwen-Image (ComfyUI)，所有 SD 相关代码保留为 stub
-> 但不再执行。
+> 绘图后端从 SD WebUI 切换到 Qwen-Image (ComfyUI)，所有 SD 路由保留为 stub 但不再执行。
+> 这一轮同时修了启动参数透传、pause 卡住、cmd-box 杀不干净、BrokenPipe VRAM 泄漏、
+> Handler 异常被 ThreadingHTTPServer 吞掉、并发启动死锁等十项底层问题。
 >
-> 本轮修复：启动参数透传、`pause` 卡住、cmd-box 杀不干净、BrokenPipe VRAM 泄漏、
-> Handler 异常被吞、可重入锁、孤儿进程清理等。
->
-> 从 v1.3 起经过三轮实机修整（尺寸、画质、看图缩放），加上本轮的底层加固，
-> 这个版本是目前验证最充分的一版：20 项浏览器端到端 + 35 项单元测试全过。
->
-> 升级不影响已有数据：对话、图片、预设都在原地，配置格式兼容。
->
-> 如果你要长期用一套能跑的东西，用这个版本。
+> 单元测试 35 项全过。升级不影响已有数据：对话、图片、预设、配置都在原地。
 >
 > **要报 bug 或让 AI 帮忙改代码？** 先看 [FIX-BUG.md](FIX-BUG.md)，
 > 里面是「开新对话时怎么让 AI 快速接手」的模板和排查对照表。
@@ -639,7 +632,7 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 
 ## 稳定性说明
 
-**v1.7 定为基本长期稳定版。** 这不是随口一说，是下面这些东西撑着：
+**v1.8** 这一轮把底层最容易出事故的地方过了一遍：启动参数、pause 卡住、cmd-box 杀不干净、BrokenPipe VRAM 泄漏、Handler 异常被 ThreadingHTTPServer 吞掉、锁死锁隐患等。下面这些东西是能跑的基础：
 
 ### 已验证的范围
 
