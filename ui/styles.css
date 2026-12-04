@@ -69,6 +69,11 @@ button { cursor: pointer; border: 0; background: none; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ---------------------------------------------------------------- layout */
+/* `hidden` 只是 display:none，任何类里写了 display:flex / inline-flex 都会把它
+   顶掉，元素就关不掉了（自定义宽高那一排曾经一直显示）。这里兜一层，
+   让 hidden 始终生效。 */
+[hidden] { display: none !important; }
+
 .app {
   display: grid;
   grid-template-columns: 302px minmax(0, 1fr);
@@ -713,12 +718,10 @@ button { cursor: pointer; border: 0; background: none; }
   margin: 2px 0 4px;
 }
 
-/* 结构化区块自己滚动，底部操作条吸住——204 套预设很长，选完不用再滚到底 */
+/* 结构化区块不自己做滚动（否则弹出框里会出现两条右侧滚动条，很难操作）。
+   只让底部操作条吸住弹出框的滚动区，这样按钮常驻视野，滚动条仍然只有一条。 */
 #draw-prompt-adv {
-  max-height: min(56vh, 470px);
-  overflow-y: auto;
   margin-top: 6px;
-  padding-right: 4px;
 }
 #draw-prompt-adv .draft-actions {
   position: sticky;
