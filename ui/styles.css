@@ -821,6 +821,48 @@ button { cursor: pointer; border: 0; background: none; }
 }
 .admin-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .admin-row input, .admin-row select { flex: 1 1 130px; font-size: 12.5px; padding: 5px 8px; }
+
+/* 我的提示词 */
+.market-fav {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fav-list { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+.fav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: border-color .13s;
+}
+.fav-item:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.fav-item .fname { font-size: 12.5px; font-weight: 600; flex: 0 0 auto; }
+.fav-item .ftext {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+.fav-item .fdel {
+  flex: 0 0 auto;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+.fav-item .fdel:hover { color: var(--red); }
 .pgrid .row.col { gap: 2px; }
 .pgrid .row.col > span { font-size: 11.5px; color: var(--text-dim); }
 .pgrid .row.col input,

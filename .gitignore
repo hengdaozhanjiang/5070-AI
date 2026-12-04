@@ -12,6 +12,9 @@ data/window.json
 exports/
 outputs/
 
+# 我的提示词（自己收藏的成套提示词）是个人数据，不进仓库。
+data/my-prompts.json
+
 # Reference voices are personal recordings. Keep yours out of the repo; the app
 # creates the folder on first run, and any wav you drop in shows up in the panel.
 data/voices/

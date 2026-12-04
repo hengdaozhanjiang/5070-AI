@@ -2342,6 +2342,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(read_chats(restore_images=not no_images))
         elif path == "/api/library":
             self._json(prompt_library.load())
+        elif path == "/api/library/favorites":
+            self._json(prompt_library.list_favorites())
         elif path.startswith("/audio/"):
             self._serve_audio(path[len("/audio/"):])
         elif path.startswith("/v1/"):
@@ -2492,6 +2494,25 @@ class Handler(BaseHTTPRequestHandler):
                 payload.get("category") or None,
                 int(payload.get("n") or 5),
             ))
+        elif path == "/api/library/favorites/add":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.add_favorite(
+                str(payload.get("name") or ""),
+                str(payload.get("prompt") or ""),
+            ))
+        elif path == "/api/library/favorites/remove":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.remove_favorite(str(payload.get("name") or "")))
         elif path == "/api/sd/interrupt":
             self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/chats/export":

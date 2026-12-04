@@ -4712,6 +4712,82 @@ function bind() {
     if (r.ok) Market.cat = id;
   };
 
+  // ---- 我的提示词（收藏） ----
+  async function loadFavorites() {
+    try {
+      const r = await fetch('/api/library/favorites').then(x => x.json());
+      renderFavorites(r.items || []);
+    } catch {
+      renderFavorites([]);
+    }
+  }
+
+  function renderFavorites(items) {
+    const host = $('#fav-list');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!items.length) {
+      host.innerHTML = '<p class="hint">还没有收藏。写好提示词后点「收藏当前提示词」。</p>';
+      return;
+    }
+    items.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'fav-item';
+      row.innerHTML = `<span class="fname">${escapeHtml(it.name)}</span>` +
+        `<span class="ftext">${escapeHtml(it.prompt)}</span>`;
+      const del = document.createElement('button');
+      del.className = 'fdel';
+      del.textContent = '×';
+      del.title = '删除';
+      del.onclick = async (ev) => {
+        ev.stopPropagation();
+        await fetch('/api/library/favorites/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: it.name }),
+        });
+        loadFavorites();
+      };
+      row.appendChild(del);
+      row.onclick = () => {
+        $('#draw-prompt').value = it.prompt;
+        toast(`已载入「${it.name}」`, 'ok');
+        const m = $('#market-modal');
+        if (m) m.classList.remove('open');
+      };
+      host.appendChild(row);
+    });
+  }
+
+  $('#market-fav-toggle').onclick = () => {
+    const box = $('#market-fav');
+    if (!box) return;
+    if (box.hasAttribute('hidden')) {
+      box.removeAttribute('hidden');
+      loadFavorites();
+    } else {
+      box.setAttribute('hidden', '');
+    }
+  };
+
+  $('#fav-save').onclick = async () => {
+    const prompt = ($('#draw-prompt').value || '').trim();
+    if (!prompt) { toast('提示词框是空的', 'err'); return; }
+    const name = ($('#fav-name').value || '').trim();
+    const r = await fetch('/api/library/favorites/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, prompt }),
+    }).then(x => x.json()).catch(() => ({ ok: false, message: '请求失败' }));
+    if (r.ok) {
+      toast(`已收藏「${r.name}」`, 'ok');
+      $('#fav-name').value = '';
+      loadFavorites();
+    } else {
+      toast(r.message || '收藏失败', 'err');
+    }
+  };
+
   // ---- drawing panel
   const cancelBtn = $('#draw-cancel');
   if (cancelBtn) {

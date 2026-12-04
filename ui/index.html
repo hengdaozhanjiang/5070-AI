@@ -404,6 +404,7 @@
         <button class="mini-btn" id="market-clear" title="清空已选">清空已选</button>
         <span class="hint" id="market-count">0 个已选</span>
         <span class="grow"></span>
+        <button class="mini-btn" id="market-fav-toggle" title="收藏 / 载入自己存的成套提示词">我的提示词</button>
         <button class="mini-btn" id="market-admin-toggle" title="增删分类 / 分组 / 关键词">管理</button>
       </div>
       <div class="market-body" id="market-body"></div>
@@ -424,6 +425,16 @@
         </div>
         <p class="hint" style="margin:2px 0 0">
           词库存在 <code>data\prompt-library.json</code>，也可以直接编辑那个文件。
+        </p>
+      </div>
+      <div class="market-fav" id="market-fav" hidden>
+        <div class="admin-row">
+          <input id="fav-name" placeholder="给这套提示词起个名字（可留空）">
+          <button class="mini-btn" id="fav-save">收藏当前提示词</button>
+        </div>
+        <div class="fav-list" id="fav-list"></div>
+        <p class="hint" style="margin:2px 0 0">
+          收藏存在 <code>data\my-prompts.json</code>，点一条即可载入提示词框。
         </p>
       </div>
       <div class="draw-actions">

@@ -362,3 +362,60 @@ def random_keywords(cat_id: str | None = None, n: int = 5) -> dict:
         return {"ok": False, "message": "词库是空的"}
     n = max(1, min(int(n or 5), len(pool)))
     return {"ok": True, "keywords": random.sample(pool, n)}
+
+
+# --------------------------------------------------------------------------
+# 我的提示词：用户自己存下来的成套提示词，单独一个文件，不和词库混。
+# --------------------------------------------------------------------------
+
+FAV_PATH = os.path.join(DATA_DIR, "my-prompts.json")
+
+
+def _load_favorites() -> list:
+    if not os.path.exists(FAV_PATH):
+        return []
+    try:
+        with open(FAV_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _save_favorites(items: list) -> dict:
+    with _LOCK:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = FAV_PATH + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(items, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, FAV_PATH)
+        except OSError as exc:  # noqa: BLE001
+            return {"ok": False, "message": f"写入失败：{exc}"}
+    return {"ok": True, "message": "已保存"}
+
+
+def list_favorites() -> dict:
+    return {"ok": True, "items": _load_favorites()}
+
+
+def add_favorite(name: str, prompt: str) -> dict:
+    name = (name or "").strip()
+    prompt = (prompt or "").strip()
+    if not prompt:
+        return {"ok": False, "message": "提示词是空的"}
+    if not name:
+        name = prompt[:18] + ("…" if len(prompt) > 18 else "")
+    items = _load_favorites()
+    # 同名就覆盖，免得存一堆重名的
+    items = [it for it in items if it.get("name") != name]
+    items.insert(0, {"name": name, "prompt": prompt, "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    r = _save_favorites(items[:200])
+    if r.get("ok"):
+        r["name"] = name
+    return r
+
+
+def remove_favorite(name: str) -> dict:
+    items = [it for it in _load_favorites() if it.get("name") != name]
+    return _save_favorites(items)
