@@ -4691,8 +4691,11 @@ function bind() {
     $$('#draw-presets .preset-chip').forEach(c => {
       c.classList.toggle('active', c.dataset.preset === preset.name);
     });
+    // 选中预设就直接组装进提示词框，省得再滚到下面按一次按钮
+    const text = assemblePrompt();
+    if (text) $('#draw-prompt').value = text;
     const hint = $('#draw-assemble-hint');
-    if (hint) hint.textContent = `已选「${preset.name}」，点「组装提示词」`;
+    if (hint) hint.textContent = `已选「${preset.name}」并写入提示词（${text.length} 字）`;
   }
 
   function renderPresets() {
