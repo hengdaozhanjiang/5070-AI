@@ -121,12 +121,6 @@
               <span>×</span>
               <input type="number" id="qg-h" min="256" max="4096" step="16" title="高">
             </span>
-            <label class="qg-field" title="采样步数（Turbo 建议 8）">
-              <span>步数</span><input type="number" id="qg-steps" min="1" max="60">
-            </label>
-            <label class="qg-field" title="CFG（Turbo 建议 1.0）">
-              <span>CFG</span><input type="number" id="qg-cfg" min="0.5" max="15" step="0.5">
-            </label>
           </span>
           <button class="send" id="send">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -345,8 +339,6 @@
                    title="高（256-2048，8 的倍数）">
             <button type="button" class="mini-btn" id="draw-swap" title="交换宽高">⇄</button>
           </span>
-          <span style="flex:0 0 auto;color:var(--text-dim);font-size:12.5px">步数</span>
-          <input type="number" id="draw-steps" value="8" min="1" max="40" style="width:70px">
         </label>
         <div class="size-note" id="draw-size-note"></div>
       </div>

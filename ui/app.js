@@ -1235,10 +1235,8 @@ async function drawInChat(chat, ask, originalText) {
 
   const r = await generateImage({
     prompt: ask.prompt,
-    negative: $('#draw-neg') ? $('#draw-neg').value : '',
+    negative: '',
     size: currentSize(),
-    steps: $('#draw-steps') ? Number($('#draw-steps').value) || 28 : 28,
-    cfg: $('#draw-cfg') ? Number($('#draw-cfg').value) || 7 : 7,
     seed: -1,
   });
   stopTrack();
@@ -1304,10 +1302,8 @@ async function qwenInChat(chat, text) {
   const size = currentSize();
   const r = await generateImage({
     prompt: text,
-    negative: $('#draw-neg') ? $('#draw-neg').value : '',
+    negative: '',
     size,
-    steps: $('#draw-steps') ? Number($('#draw-steps').value) || 8 : 8,
-    cfg: $('#draw-cfg') ? Number($('#draw-cfg').value) || 1 : 1,
     seed: -1,
   });
   stopTrack();
@@ -2675,20 +2671,7 @@ function bindQuickGen() {
     });
   });
 
-  ['#qg-steps', '#qg-cfg'].forEach(id => {
-    const el = $(id);
-    if (!el) return;
-    el.addEventListener('input', () => {
-      const target = id === '#qg-steps' ? $('#draw-steps') : $('#draw-cfg');
-      if (target) {
-        target.value = el.value;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      if (id === '#qg-steps') state.manualSteps = true;
-      else state.manualCfg = true;
-      saveDrawDraft();
-    });
-  });
+  // 步数 / CFG 已从界面移除，固定走后端的分辨率预设，不再需要镜像输入框。
 }
 
 /* Mirror the panel state into the composer controls.
@@ -2702,19 +2685,14 @@ function renderQuickGen() {
   box.hidden = !drawing;
   if (!drawing) return;
 
-  // The panel controls start at the factory defaults (26 steps / cfg 7) until a
-  // drawing panel has been opened. Seed them once so the composer shows what
-  // will actually be used.
-  const panelSteps = $('#draw-steps');
-  const panelCfg = $('#draw-cfg');
-  if (panelSteps && panelCfg && !state._qwenSeeded && comfyReady()) {
+  // 面板第一次在 Qwen 模式下打开时，把尺寸列表和草稿按 Qwen 的预设铺一遍。
+  // 步数 / CFG 已经不在界面上，由后端按分辨率预设决定，这里只需要把
+  // 尺寸相关的状态对齐一次。
+  if (!state._qwenSeeded && comfyReady()) {
     // Build the size options first: a saved 'custom' cannot be assigned to a
     // select that has no such option yet, which left the composer stuck.
     applyFamilyDefaults({ family: 'sdxl', defaults: qwenDefaults() });
     restoreDrawDraft();
-    // restoreDrawDraft also brings back steps/cfg from the saved draft, which
-    // are SD-era numbers. In Qwen mode those two belong to the backend, so set
-    // them last and let them win.
     applyQwenDefaults(undefined, true);
     state._qwenSeeded = true;
   }
@@ -5062,15 +5040,12 @@ function bind() {
     }
     try {
       const [w, h] = currentSize().split('x').map(Number);
-      // 步数沿用面板上的输入框（默认 8，正是 Turbo 的预设值）；CFG 与
-      // 负向提示词面板上已经没有控件了，一律留空让后端按分辨率预设取
-      // 1.0 —— 硬塞 7 会让采样器走负向分支，直接出糊图。
-      const stepsEl = $('#draw-steps');
+      // 步数 / CFG 固定由后端按分辨率预设决定（Turbo 就是 8 步 / CFG 1.0），
+      // 界面上不再暴露这两个输入框。
       const r = await generateImage({
         prompt: $('#draw-prompt').value,
         negative: '',
         size: currentSize(),
-        steps: stepsEl ? (Number(stepsEl.value) || undefined) : undefined,
         controlnet: cn || undefined,
       });
       const out = $('#draw-out');
