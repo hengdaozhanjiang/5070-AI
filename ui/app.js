@@ -367,14 +367,9 @@ function renderSdCard() {
   const box = $('#sd-card');
   if (!box) return;
   const sd = state.sd || {};
-  // With SD uninstalled the card would be a dead "启动" button; hide it and its
-  // section heading instead.
+  // SD 卡片本身在 SD 退役后就没用了，隐藏它；但「绘图」这个小标题不能藏：
+  // 下面还挂着 Qwen 图像（ComfyUI）的卡片，「画一张」按钮也在这个标题上。
   const disabled = sd.enabled === false;
-  const section = box.previousElementSibling;
-  if (section && section.classList.contains('section-title')
-      && /绘图/.test(section.textContent)) {
-    section.hidden = disabled;
-  }
   box.hidden = disabled;
   if (disabled) { box.innerHTML = ''; return; }
   box.innerHTML = '';
