@@ -493,6 +493,56 @@ function renderTtsCard() {
 /* ---------------------------------------------------------------- progress
    Both long jobs (SD rendering, TTS synthesis) report a real percentage. This
    renders a slim bar plus a label into whatever element is passed in. */
+/* 输入框上方的全局出图进度。
+
+   画一张面板里的进度条挂在 #draw-progress 上，面板一关就看不见了，
+   但生成还在跑。这个监听独立于面板，把同一个 job 画到输入框上方，
+   面板关掉也照样能看到进度和已用时间。 */
+function watchGlobalProgress(kind) {
+  const host = $('#gen-progress');
+  if (!host) return () => {};
+  let stopped = false;
+  const t0 = Date.now();
+  const stop = () => {
+    stopped = true;
+    host.hidden = true;
+    host.innerHTML = '';
+  };
+  const tick = async () => {
+    if (stopped) return;
+    let job = {};
+    try {
+      const data = await fetch('/api/progress', { cache: 'no-store' }).then(r => r.json());
+      job = data[kind] || {};
+    } catch {
+      setTimeout(tick, 1000);
+      return;
+    }
+    if (job.state === 'running') {
+      // 面板开着时它自己那条进度条就够用，这里不重复显示；
+      // 一旦把面板关掉，就接手显示在输入框上方。
+      const modal = $('#draw-modal');
+      const modalOpen = modal && modal.classList.contains('open');
+      if (modalOpen) {
+        host.hidden = true;
+      } else {
+        host.hidden = false;
+        progressBar(host, job, '生成中');
+      }
+      setTimeout(tick, 500);
+      return;
+    }
+    // 任务还没开始：给 8 秒宽限；已经结束就收起
+    if (Date.now() - t0 < 8000) {
+      setTimeout(tick, 400);
+      return;
+    }
+    stop();
+  };
+  tick();
+  return stop;
+}
+
 function progressBar(el, job, fallbackText) {
   if (!el) return;
   const st = (job && job.state) || 'idle';
@@ -5033,9 +5083,12 @@ function bind() {
     const stopTrack = trackJob(jobKind, barHost, '生成中', () => {
       if (barHost) barHost.innerHTML = '';
     });
+    // 面板可能中途被关掉，输入框上方再挂一条全局进度
+    const stopGlobal = watchGlobalProgress(jobKind);
     const cn = controlnetPayload();
     if (cn === false) {
       if (typeof stopTrack === 'function') stopTrack();
+      if (typeof stopGlobal === 'function') stopGlobal();
       if (barHost) barHost.innerHTML = '';
       btn.disabled = false;
       return;
@@ -5079,6 +5132,7 @@ function bind() {
       }
     } finally {
       if (typeof stopTrack === 'function') stopTrack();
+      if (typeof stopGlobal === 'function') stopGlobal();
       if (barHost) barHost.innerHTML = '';
       btn.disabled = false;
       if (cancelBtn) cancelBtn.hidden = true;
