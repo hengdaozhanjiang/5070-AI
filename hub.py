@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import comfy_backend
 import config
 import download
+import prompt_ai
 import prompt_library
 import prompt_web
 
@@ -2526,6 +2527,20 @@ class Handler(BaseHTTPRequestHandler):
                 int(payload.get("limit") or 40),
                 bool(payload.get("artist")),
                 bool(payload.get("copyright")),
+            ))
+        elif path == "/api/ai/expand":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            candidates = [{"id": c["id"], "label": c["label"], "port": c["port"]}
+                          for c in MODELS.values()]
+            self._json(prompt_ai.expand(
+                str(payload.get("prompt") or ""),
+                candidates,
+                str(payload.get("style") or ""),
             ))
         elif path == "/api/sd/interrupt":
             self._json({"ok": True, "message": "SD 后端已废弃"})
