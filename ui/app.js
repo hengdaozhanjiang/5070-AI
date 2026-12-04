@@ -5122,7 +5122,9 @@ function bind() {
         renderThread();          // show the typed prompt in the chat right away
         renderConvList();
         persist();
-        appendSdResult(chat, promptText, r, performance.now() - t0, null);
+        // 传 regen，气泡上才有「再来一张」；不传的话出完图只能自己重开面板
+        appendSdResult(chat, promptText, r, performance.now() - t0,
+                       () => qwenInChat(chat, promptText), 'qwen');
 
         status.textContent = `完成 · ${r.images.length} 张（已发到聊天框）`;
       } else {
