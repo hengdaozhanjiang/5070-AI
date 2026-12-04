@@ -44,7 +44,6 @@ import comfy_backend
 import config
 import download
 import prompt_library
-import prompt_web
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(HERE, "ui")
@@ -2514,19 +2513,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload = payload if isinstance(payload, dict) else {}
             self._json(prompt_library.remove_favorite(str(payload.get("name") or "")))
-        elif path == "/api/library/websearch":
-            try:
-                payload = json.loads(body or b"{}")
-            except Exception:  # noqa: BLE001
-                self._json({"ok": False, "message": "bad payload"}, 400)
-                return
-            payload = payload if isinstance(payload, dict) else {}
-            self._json(prompt_web.search_tags(
-                str(payload.get("q") or ""),
-                int(payload.get("limit") or 40),
-                bool(payload.get("artist")),
-                bool(payload.get("copyright")),
-            ))
         elif path == "/api/sd/interrupt":
             self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/chats/export":

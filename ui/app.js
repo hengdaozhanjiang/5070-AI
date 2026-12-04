@@ -4389,37 +4389,93 @@ function bind() {
   };
 
   const PRESETS = [
-    { name: '新中式·魅惑', subject: '女性、超高颜值、精致五官', clothing: '超短裙、辣妹风、修身剪裁', accessory: '脚踝缀饰、细链', scene: '卧室、暖色氛围灯', style: '新中式、超写实风格', composition: '景深透视、主体居中', camera: '低角度、仰拍', light: '漫反射、柔和补光', color: '陶瓷质感、暖调', emotion: '蔑视、性感、妩媚、妖娆、撩人、魅惑', detail: '纹理清晰、皮肤细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '曼·雷' },
-    { name: '都市·夜霓虹', subject: '女性、冷艳气质、身材高挑', clothing: '露肩紧身裙、都市辣妹风', accessory: '耳饰、颈链', scene: '夜晚都市街道、霓虹灯', style: '赛博朋克、超写实', composition: '纵深构图、前景虚化', camera: '低角度、广角', light: '霓虹折射、侧逆光', color: '高饱和、霓虹冷调', emotion: '疏离、冷艳、魅惑、自信', detail: '发丝细节、金属质感', render: '次表面散射、光泽材质', post: '光晕、噪点颗粒', reference: '田中达也' },
-    { name: '古风·仕女', subject: '女性、古典气质、温婉容颜', clothing: '汉服、齐胸襦裙', accessory: '步摇、玉佩', scene: '古风庭院、竹林', style: '工笔写意、超写实', composition: '留白构图、对称', camera: '平视、中景', light: '柔和自然光、晨光', color: '淡彩、水墨质感', emotion: '温婉、含蓄、端庄、灵动', detail: '织物纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '陈逸飞' },
-    { name: '清纯·邻家', subject: '女性、清纯干净、邻家气质', clothing: '白衬衫、短裙、清新搭配', accessory: '发带、细项链', scene: '阳光客厅、温馨日常', style: '日系、超写实', composition: '中景、柔和留白', camera: '平视、近景', light: '自然柔光、窗光', color: '低饱和、清新色调', emotion: '温柔、羞涩、自然、清新', detail: '肤质细腻、自然细节', render: '次表面散射', post: '轻微颗粒', reference: '小林未郁' },
-    { name: '职场·御姐', subject: '女性、成熟干练、气场强大', clothing: '职业套装、包臀裙、高跟鞋', accessory: '耳钉、腕饰', scene: '现代办公室、落地窗', style: '都市写实、商务质感', composition: '中景、居中构图', camera: '平视、仰拍', light: '冷调室内光、轮廓光', color: '低饱和、高级灰调', emotion: '自信、冷峻、干练、从容', detail: '面料质感、妆容细节', render: '次表面散射', post: '轻微颗粒', reference: '时尚摄影' },
-    { name: '校园·青春', subject: '女性、青春活力、清纯可爱', clothing: '校服、百褶裙', accessory: '发卡、书包', scene: '校园操场、教室', style: '日系、超写实', composition: '中景、自然构图', camera: '平视、近景', light: '明亮自然光、阳光', color: '清新、明亮色调', emotion: '活泼、羞涩、元气、自然', detail: '肤质细腻、织物细节', render: '次表面散射', post: '轻微颗粒', reference: '日系摄影' },
-    { name: '海滩·度假', subject: '女性、健康阳光、身材匀称', clothing: '比基尼、度假裙装', accessory: '草帽、项链', scene: '海滩、阳光、海浪', style: '写实、阳光质感', composition: '全景、纵深构图', camera: '平视、中景', light: '强烈阳光、逆光', color: '明亮、暖调海蓝', emotion: '放松、自信、阳光、愉悦', detail: '皮肤质感、水花细节', render: '次表面散射、光泽', post: '轻微光晕、颗粒', reference: '时尚摄影' },
-    { name: '泳池·比基尼', subject: '女性、性感健康、身材火辣', clothing: '比基尼、性感泳装', accessory: '泳镜、项链', scene: '泳池、水面波光', style: '写实、诱惑质感', composition: '景深透视、中景', camera: '低角度、近景', light: '水面折射光、柔光', color: '清透、水润色调', emotion: '魅惑、自信、撩人、性感', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '时尚摄影' },
-    { name: '卧室·私密', subject: '女性、温柔性感、私密氛围', clothing: '睡裙、薄纱装束', accessory: '项链、发饰', scene: '卧室、柔和暖光', style: '写实、氛围质感', composition: '景深透视、近景', camera: '低角度、近景', light: '漫反射、暖调氛围光', color: '暖调、柔粉色调', emotion: '温柔、妩媚、慵懒、撩人', detail: '织物质感、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '曼·雷' },
-    { name: '浴室·蒸汽', subject: '女性、湿发性感、氛围感', clothing: '浴巾、薄纱装束', accessory: '项链、发饰', scene: '浴室、蒸汽水汽', style: '写实、氛围质感', composition: '景深透视、中景', camera: '低角度、近景', light: '漫反射、柔光水汽', color: '清透、冷调暖光', emotion: '魅惑、慵懒、性感、撩人', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '曼·雷' },
-    { name: '黑丝·御姐', subject: '女性、成熟性感、御姐气质', clothing: '黑色丝袜、包臀裙、高跟鞋', accessory: '耳饰、项链', scene: '都市室内、暗调氛围', style: '写实、性感质感', composition: '景深透视、腿部构图', camera: '低角度、近景', light: '侧光、柔光', color: '低饱和、暗调高级', emotion: '魅惑、冷艳、性感、撩人', detail: '丝袜质感、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '时尚摄影' },
-    { name: '制服·诱惑', subject: '女性、性感魅惑、制服诱惑', clothing: '制服、短裙、领结', accessory: '领饰、项链', scene: '室内、暧昧氛围', style: '写实、诱惑质感', composition: '景深透视、中景', camera: '低角度、近景', light: '漫反射、暖调氛围光', color: '暖调、对比色调', emotion: '魅惑、撩人、性感、挑逗', detail: '织物纹理、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '时尚摄影' },
-    { name: '旗袍·东方', subject: '女性、东方韵味、优雅身段', clothing: '旗袍、修身剪裁', accessory: '耳坠、手链', scene: '中式房间、古典陈设', style: '新中式、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '柔和暖光、侧光', color: '复古、东方暖调', emotion: '优雅、妩媚、端庄、撩人', detail: '织物纹理、身段细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '陈逸飞' },
-    { name: '和风·艺伎', subject: '女性、和风典雅、神秘气质', clothing: '和服、传统装束', accessory: '发簪、纸伞', scene: '日式庭院、竹林', style: '和风、超写实', composition: '留白构图、中景', camera: '平视、中景', light: '柔和自然光、暮光', color: '淡雅、和风色调', emotion: '神秘、优雅、含蓄、魅惑', detail: '和服纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '浮世绘' },
-    { name: '欧美·时尚', subject: '女性、欧美超模、立体五官', clothing: '时尚高定、紧身裙装', accessory: '耳饰、项链', scene: '时尚 studio、极简背景', style: '时尚大片、超写实', composition: '中景、时尚构图', camera: '平视、特写', light: '专业布光、轮廓光', color: '高饱和、时尚色调', emotion: '自信、冷艳、气场、魅惑', detail: '妆容细节、面料质感', render: '次表面散射、光泽', post: '轻微颗粒', reference: 'Vogue 摄影' },
-    { name: '复古·胶片', subject: '女性、复古韵味、胶片质感', clothing: '复古裙装、年代感装束', accessory: '耳饰、发带', scene: '复古室内、暖调陈设', style: '胶片质感、复古写实', composition: '中景、电影构图', camera: '平视、近景', light: '暖调、胶片光感', color: '复古、暖黄调', emotion: '慵懒、妩媚、怀旧、撩人', detail: '胶片颗粒、肤质细节', render: '次表面散射', post: '胶片颗粒、光晕', reference: '复古摄影' },
-    { name: '赛博·机甲', subject: '女性、未来感、机甲风格', clothing: '机甲装、紧身战衣', accessory: '发光饰品、机械配件', scene: '未来都市、霓虹雨夜', style: '赛博朋克、超写实', composition: '纵深构图、广角', camera: '低角度、广角', light: '霓虹折射、科技光', color: '高饱和、霓虹冷调', emotion: '冷艳、疏离、魅惑、强势', detail: '机械质感、发光细节', render: '次表面散射、金属光泽', post: '光晕、噪点颗粒', reference: '赛博朋克' },
-    { name: '奇幻·精灵', subject: '女性、精灵气质、空灵仙气', clothing: '精灵长裙、轻纱装束', accessory: '花冠、耳坠', scene: '奇幻森林、光影斑驳', style: '奇幻、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '斑驳光影、柔光', color: '梦幻、清透色调', emotion: '空灵、温柔、仙气、神秘', detail: '轻纱质感、发丝细节', render: '次表面散射、光感', post: '光晕、轻微颗粒', reference: '奇幻插画' },
-    { name: '动漫·二次元', subject: '女性、二次元、精致动漫风', clothing: '动漫装束、角色服饰', accessory: '发饰、饰品', scene: '动漫场景、梦幻背景', style: '二次元、动漫风格', composition: '中景、动漫构图', camera: '平视、近景', light: '明亮柔光、动漫光感', color: '高饱和、动漫色调', emotion: '可爱、魅惑、元气、撩人', detail: '动漫细节、发丝细节', render: '动漫渲染', post: '轻微颗粒', reference: '二次元插画' },
-    { name: '大尺度·魅惑', subject: '女性、极致妖艳、勾人气质', clothing: '极短裙装、诱惑辣妹风', accessory: '脚踝缀饰、细带', scene: '卧室、私密氛围', style: '超写实、电影级质感', composition: '景深透视、身体曲线构图', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、肉感肤色', emotion: '魅惑、撩人、妖娆、挑逗、性感', detail: '皮肤纹理、身体细节清晰', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
-    { name: '大尺度·极致', subject: '女性、极致性感、成熟魅惑', clothing: '极少布料、诱惑装束', accessory: '脚踝缀饰、细绳', scene: '卧室、昏暗暖光', style: '超写实、艺术人体', composition: '景深透视、聚焦身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒轮廓', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、妖娆、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤质感', post: '噪点颗粒、电影感', reference: '曼·雷' },
-    { name: '大尺度·诱惑', subject: '女性、极致诱惑、性感撩人', clothing: '透明薄纱、极少布料', accessory: '脚踝缀饰、细带', scene: '私密卧室、暧昧氛围', style: '超写实、艺术人体', composition: '景深透视、身体特写', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、挑逗、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
-    { name: '大尺度·妖娆', subject: '女性、妖娆魅惑、极致风情', clothing: '紧身诱惑装、极少布料', accessory: '脚踝缀饰、细绳', scene: '昏暗卧室、暧昧灯光', style: '超写实、电影级质感', composition: '景深透视、身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒', color: '陶瓷质感、暖调肤色', emotion: '妖娆、魅惑、撩人、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
-    { name: '大尺度·艺术人体', subject: '女性、艺术人体、极致美感', clothing: '艺术装束、极少布料', accessory: '脚踝缀饰、细带', scene: '艺术 studio、柔和光影', style: '超写实、艺术人体', composition: '景深透视、艺术构图', camera: '低角度、特写', light: '漫反射、柔和补光', color: '陶瓷质感、艺术色调', emotion: '魅惑、优雅、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、电影感', reference: '艺术人体摄影' },
+    // ---- 人像 ----
+    { group: '人像', name: '新中式·魅惑', subject: '女性、超高颜值、精致五官', clothing: '超短裙、辣妹风、修身剪裁', accessory: '脚踝缀饰、细链', scene: '卧室、暖色氛围灯', style: '新中式、超写实风格', composition: '景深透视、主体居中', camera: '低角度、仰拍', light: '漫反射、柔和补光', color: '陶瓷质感、暖调', emotion: '蔑视、性感、妩媚、妖娆、撩人、魅惑', detail: '纹理清晰、皮肤细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '曼·雷' },
+    { group: '人像', name: '清纯·邻家', subject: '女性、清纯干净、邻家气质', clothing: '白衬衫、短裙、清新搭配', accessory: '发带、细项链', scene: '阳光客厅、温馨日常', style: '日系、超写实', composition: '中景、柔和留白', camera: '平视、近景', light: '自然柔光、窗光', color: '低饱和、清新色调', emotion: '温柔、羞涩、自然、清新', detail: '肤质细腻、自然细节', render: '次表面散射', post: '轻微颗粒', reference: '日系人像' },
+    { group: '人像', name: '职场·御姐', subject: '女性、成熟干练、气场强大', clothing: '职业套装、包臀裙、高跟鞋', accessory: '耳钉、腕饰', scene: '现代办公室、落地窗', style: '都市写实、商务质感', composition: '中景、居中构图', camera: '平视、仰拍', light: '冷调室内光、轮廓光', color: '低饱和、高级灰调', emotion: '自信、冷峻、干练、从容', detail: '面料质感、妆容细节', render: '次表面散射', post: '轻微颗粒', reference: '时尚摄影' },
+    { group: '人像', name: '校园·青春', subject: '女性、青春活力、清纯可爱', clothing: '校服、百褶裙', accessory: '发卡、书包', scene: '校园操场、教室', style: '日系、超写实', composition: '中景、自然构图', camera: '平视、近景', light: '明亮自然光、阳光', color: '清新、明亮色调', emotion: '活泼、羞涩、元气、自然', detail: '肤质细腻、织物细节', render: '次表面散射', post: '轻微颗粒', reference: '日系人像' },
+    { group: '人像', name: '古风·仕女', subject: '女性、古典气质、温婉容颜', clothing: '汉服、齐胸襦裙', accessory: '步摇、玉佩', scene: '古风庭院、竹林', style: '工笔写意、超写实', composition: '留白构图、对称', camera: '平视、中景', light: '柔和自然光、晨光', color: '淡彩、水墨质感', emotion: '温婉、含蓄、端庄、灵动', detail: '织物纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '陈逸飞' },
+    { group: '人像', name: '旗袍·东方', subject: '女性、东方韵味、优雅身段', clothing: '旗袍、修身剪裁', accessory: '耳坠、手链', scene: '中式房间、古典陈设', style: '新中式、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '柔和暖光、侧光', color: '复古、东方暖调', emotion: '优雅、妩媚、端庄、撩人', detail: '织物纹理、身段细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '陈逸飞' },
+    { group: '人像', name: '和风·艺伎', subject: '女性、和风典雅、神秘气质', clothing: '和服、传统装束', accessory: '发簪、纸伞', scene: '日式庭院、竹林', style: '和风、超写实', composition: '留白构图、中景', camera: '平视、中景', light: '柔和自然光、暮光', color: '淡雅、和风色调', emotion: '神秘、优雅、含蓄、魅惑', detail: '和服纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '浮世绘' },
+    { group: '人像', name: '欧美·时尚', subject: '女性、欧美超模、立体五官', clothing: '时尚高定、紧身裙装', accessory: '耳饰、项链', scene: '摄影棚、极简背景', style: '时尚大片、超写实', composition: '中景、时尚构图', camera: '平视、特写', light: '专业布光、轮廓光', color: '高饱和、时尚色调', emotion: '自信、冷艳、气场、魅惑', detail: '妆容细节、面料质感', render: '次表面散射、光泽', post: '轻微颗粒', reference: '时尚杂志' },
+    { group: '人像', name: '复古·胶片', subject: '女性、复古韵味、胶片质感', clothing: '复古裙装、年代感装束', accessory: '耳饰、发带', scene: '复古室内、暖调陈设', style: '胶片质感、复古写实', composition: '中景、电影构图', camera: '平视、近景', light: '暖调、胶片光感', color: '复古、暖黄调', emotion: '慵懒、妩媚、怀旧、撩人', detail: '胶片颗粒、肤质细节', render: '次表面散射', post: '胶片颗粒、光晕', reference: '复古摄影' },
+    { group: '人像', name: '港风·复古', subject: '女性、港风浓颜、复古港姐气质', clothing: '复古衬衫、高腰裙', accessory: '珍珠耳环、发夹', scene: '老式茶餐厅、霓虹招牌', style: '港风、胶片质感', composition: '三分法构图、中景', camera: '平视、近景', light: '霓虹实景光、暖黄路灯', color: '高饱和红绿、暖黄调', emotion: '慵懒、妩媚、疏离', detail: '发丝蓬松、唇色饱满', render: '次表面散射', post: '胶片颗粒、轻微光晕', reference: '王家卫' },
+    { group: '人像', name: '韩系·清透', subject: '女性、韩系清透、白皙肤质', clothing: '针织衫、半身裙', accessory: '细项链、珍珠发夹', scene: '白色室内、极简陈设', style: '韩系写真、超写实', composition: '中景、留白构图', camera: '平视、近景', light: '窗光、高调柔光', color: '低饱和、米白冷调', emotion: '温柔、恬静、清冷、自然', detail: '毛孔细腻、发丝柔顺', render: '次表面散射', post: '轻微颗粒', reference: '韩系写真' },
+    { group: '人像', name: '泰式·浓颜', subject: '女性、泰式浓颜、五官立体', clothing: '贴身裙装、露肩设计', accessory: '金属耳环、颈链', scene: '热带室内、棕榈阴影', style: '东南亚写真、超写实', composition: '特写构图、胸前取景', camera: '平视、特写', light: '硬光、斑驳树影', color: '暖棕、高对比', emotion: '自信、魅惑、野性', detail: '小麦肤色、汗珠细节', render: '次表面散射', post: '轻微颗粒', reference: '泰式写真' },
+    { group: '人像', name: '黑白·经典', subject: '女性、轮廓分明、气质优雅', clothing: '简约黑白装束', accessory: '极简耳饰', scene: '纯色背景、影棚', style: '黑白摄影、超写实', composition: '居中构图、半身', camera: '平视、中景', light: '伦勃朗光、强烈阴影', color: '纯黑白、高对比', emotion: '沉静、疏离、优雅', detail: '皮肤纹理、眼神光', render: '次表面散射、黑白', post: '颗粒、暗角', reference: '黑白人像' },
+    { group: '人像', name: '杂志·封面', subject: '女性、高级脸、时尚气场', clothing: '高定礼服、夸张剪裁', accessory: 'statement 首饰', scene: '影棚、纯色背幕', style: '杂志封面、时尚大片', composition: '竖构图、留白给标题', camera: '平视、中景', light: '蝴蝶光、轮廓光', color: '高级灰、单色系', emotion: '冷艳、自信、疏离', detail: '妆容精致、布料褶皱', render: '次表面散射', post: '轻微颗粒', reference: 'Vogue 封面' },
+    { group: '人像', name: '证件·精修', subject: '女性、端正五官、自然表情', clothing: '深色正装、衬衫', accessory: '无或极简', scene: '纯白背景、免冠', style: '证件照、精修写实', composition: '正面居中、胸像', camera: '平视、正面', light: '蝴蝶光、均匀补光', color: '自然肤色、白底', emotion: '平和、自然、端庄', detail: '五官清晰、肤色均匀', render: '次表面散射', post: '轻微锐化', reference: '证件照' },
+    // ---- 场景 ----
+    { group: '场景', name: '都市·夜霓虹', subject: '女性、冷艳气质、身材高挑', clothing: '露肩紧身裙、都市辣妹风', accessory: '耳饰、颈链', scene: '夜晚都市街道、霓虹灯', style: '赛博朋克、超写实', composition: '纵深构图、前景虚化', camera: '低角度、广角', light: '霓虹实景光、侧逆光', color: '高饱和、霓虹冷调', emotion: '疏离、冷艳、魅惑、自信', detail: '发丝细节、金属质感', render: '次表面散射、光泽材质', post: '光晕、噪点颗粒', reference: '夜街摄影' },
+    { group: '场景', name: '海滩·度假', subject: '女性、健康阳光、身材匀称', clothing: '比基尼、度假裙装', accessory: '草帽、项链', scene: '海滩、阳光、海浪', style: '写实、阳光质感', composition: '全景、纵深构图', camera: '平视、中景', light: '强烈阳光、逆光', color: '明亮、暖调海蓝', emotion: '放松、自信、阳光、愉悦', detail: '皮肤质感、水花细节', render: '次表面散射、光泽', post: '轻微光晕、颗粒', reference: '度假摄影' },
+    { group: '场景', name: '泳池·比基尼', subject: '女性、性感健康、身材火辣', clothing: '比基尼、性感泳装', accessory: '泳镜、项链', scene: '泳池、水面波光', style: '写实、诱惑质感', composition: '景深透视、中景', camera: '低角度、近景', light: '水面折射光、柔光', color: '清透、水润色调', emotion: '魅惑、自信、撩人、性感', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '泳装摄影' },
+    { group: '场景', name: '卧室·私密', subject: '女性、温柔性感、私密氛围', clothing: '睡裙、薄纱装束', accessory: '项链、发饰', scene: '卧室、柔和暖光', style: '写实、氛围质感', composition: '景深透视、近景', camera: '低角度、近景', light: '漫反射、暖调氛围光', color: '暖调、柔粉色调', emotion: '温柔、妩媚、慵懒、撩人', detail: '织物质感、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '氛围人像' },
+    { group: '场景', name: '浴室·蒸汽', subject: '女性、湿发性感、氛围感', clothing: '浴巾、薄纱装束', accessory: '项链、发饰', scene: '浴室、蒸汽水汽', style: '写实、氛围质感', composition: '景深透视、中景', camera: '低角度、近景', light: '漫反射、柔光水汽', color: '清透、冷调暖光', emotion: '魅惑、慵懒、性感、撩人', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '氛围人像' },
+    { group: '场景', name: '森林·晨雾', subject: '女性、自然气质、仙气', clothing: '长裙、轻纱装束', accessory: '花饰、藤蔓', scene: '森林、晨雾、露水', style: '写实、自然光', composition: '环境人像、留白', camera: '平视、中景', light: '晨光穿林、光斑', color: '青绿、低饱和', emotion: '空灵、安静、神秘', detail: '露珠、苔藓纹理', render: '次表面散射', post: '轻微颗粒', reference: '自然写真' },
+    { group: '场景', name: '雪景·冷艳', subject: '女性、冷白皮、冷艳气质', clothing: '大衣、毛呢裙、围巾', accessory: '手套、耳罩', scene: '雪原、落雪', style: '写实、冷调', composition: '全景、三分法', camera: '平视、中景', light: '雪地反射、柔漫光', color: '冷白、灰蓝调', emotion: '清冷、疏离、安静', detail: '雪花、呼吸白气', render: '次表面散射', post: '轻微颗粒', reference: '雪景摄影' },
+    { group: '场景', name: '花田·春日', subject: '女性、明媚气质、笑容自然', clothing: '碎花裙、草帽', accessory: '丝带、草编包', scene: '花田、春日暖阳', style: '日系、清新写实', composition: '三分法、环境人像', camera: '平视、中景', light: '黄金时刻、逆光发丝', color: '明亮、花粉色调', emotion: '愉悦、温柔、自然', detail: '花瓣、发丝透光', render: '次表面散射', post: '轻微光晕', reference: '日系写真' },
+    { group: '场景', name: '天台·黄昏', subject: '女性、独处感、情绪化', clothing: 'oversize 外套、短裤', accessory: '耳机、手链', scene: '城市天台、黄昏天际线', style: '电影感、写实', composition: '三分法、环境人像', camera: '平视、中景', light: '黄金时刻、逆光轮廓', color: '橙紫渐变、暖调', emotion: '孤独、平静、疏离', detail: '风吹发丝、建筑剪影', render: '次表面散射', post: '胶片颗粒', reference: '电影剧照' },
+    { group: '场景', name: '地铁·通勤', subject: '女性、都市通勤、疲惫感', clothing: '风衣、通勤包', accessory: '耳机、腕表', scene: '地铁车厢、站台灯光', style: '纪实写实、电影感', composition: '框架构图、中景', camera: '平视、中景', light: '车厢冷白灯、窗光', color: '低饱和、青绿冷调', emotion: '疲惫、放空、疏离', detail: '玻璃反光、布纹', render: '次表面散射', post: '噪点颗粒', reference: '城市纪实' },
+    { group: '场景', name: '咖啡馆·午后', subject: '女性、慵懒气质、生活感', clothing: '针织开衫、长裙', accessory: '细链、咖啡杯', scene: '咖啡馆、午后窗边', style: '写实、生活质感', composition: '三分法、中景', camera: '平视、近景', light: '窗光、柔和侧光', color: '暖褐、奶油色调', emotion: '慵懒、放松、温柔', detail: '咖啡热气、织物纹理', render: '次表面散射', post: '轻微颗粒', reference: '生活写真' },
+    { group: '场景', name: '废墟·末世', subject: '女性、坚毅眼神、末世感', clothing: '机能风、战术装束', accessory: '护目镜、背包', scene: '废墟城市、残垣断壁', style: '末世写实、电影感', composition: '广角、纵深构图', camera: '低角度、广角', light: '烟尘漫射、侧逆光', color: '土黄、灰绿低饱和', emotion: '坚毅、警惕、孤勇', detail: '尘土、磨损材质', render: '次表面散射', post: '颗粒、灰尘光斑', reference: '末世电影' },
+    { group: '场景', name: '图书馆·静谧', subject: '女性、书卷气、安静气质', clothing: '衬衫、针织背心', accessory: '眼镜、书', scene: '图书馆、木质书架', style: '写实、温暖质感', composition: '框架构图、中景', camera: '平视、中景', light: '窗光斜射、丁达尔', color: '暖棕、木色', emotion: '专注、安静、温柔', detail: '纸页纹理、尘埃光点', render: '次表面散射', post: '轻微颗粒', reference: '人文摄影' },
+    { group: '场景', name: '雨中·街头', subject: '女性、湿发、情绪化', clothing: '风衣、湿透衬衫', accessory: '雨伞、耳饰', scene: '雨夜街头、积水倒影', style: '电影感、写实', composition: '反射构图、中景', camera: '低角度、中景', light: '霓虹反射、路灯', color: '冷蓝、霓虹点缀', emotion: '忧郁、倔强、疏离', detail: '雨滴、湿发贴脸', render: '次表面散射', post: '颗粒、雨幕', reference: '雨夜电影' },
+    { group: '场景', name: '舞台·聚光', subject: '女性、舞台气场、表演者', clothing: '舞台服、亮片装', accessory: '耳返、手饰', scene: '舞台、暗场', style: '舞台摄影、高对比', composition: '居中构图、全身', camera: '低角度、仰拍', light: '顶光聚光、烟雾光束', color: '高对比、单色聚光', emotion: '自信、张力、魅惑', detail: '亮片反光、汗水', render: '次表面散射、光泽', post: '光晕、烟雾', reference: '舞台摄影' },
+    // ---- 光影 ----
+    { group: '光影', name: '电影感·宽银幕', subject: '女性、故事感、情绪内敛', clothing: '大衣、素色装束', accessory: '极简', scene: '空旷场景、环境叙事', style: '电影剧照、宽银幕', composition: '宽幅、三分法', camera: '长焦压缩、中景', light: '侧逆光、低调布光', color: '青橙对比、低饱和', emotion: '克制、深沉、疏离', detail: '景深虚化、胶片层次', render: '次表面散射', post: '宽银幕黑边、颗粒', reference: '电影摄影' },
+    { group: '光影', name: '伦勃朗·古典', subject: '女性、古典面容、沉静', clothing: '深色布料、垂坠感', accessory: '极简', scene: '暗色背景、影棚', style: '古典油画、超写实', composition: '四分之三侧面、胸像', camera: '平视、近景', light: '伦勃朗光、单侧主光', color: '暗棕、暖调', emotion: '沉静、内敛、庄严', detail: '面部三角光、皮肤质感', render: '次表面散射', post: '暗角、轻微颗粒', reference: '伦勃朗' },
+    { group: '光影', name: '蝴蝶光·美妆', subject: '女性、精致妆容、对称五官', clothing: '简洁上衣', accessory: '耳饰', scene: '影棚、纯净背景', style: '美妆广告、超写实', composition: '正面居中、特写', camera: '平视、特写', light: '蝴蝶光、鼻下蝴蝶阴影', color: '干净肤色、高调', emotion: '自信、明艳、精致', detail: '毛孔质感、唇部高光', render: '次表面散射', post: '轻微锐化', reference: '美妆广告' },
+    { group: '光影', name: '分割光·戏剧', subject: '女性、戏剧张力、眼神凌厉', clothing: '黑色紧身装', accessory: '金属耳饰', scene: '暗场、纯黑背景', style: '戏剧人像、高对比', composition: '正面居中、胸像', camera: '平视、近景', light: '分割光、半脸明暗', color: '黑白高对比', emotion: '危险、魅惑、强势', detail: '单侧眼神光、皮肤纹理', render: '次表面散射', post: '高对比、颗粒', reference: '戏剧人像' },
+    { group: '光影', name: '蛤蜊光·柔美', subject: '女性、柔美气质、无瑕肤质', clothing: '轻薄纱裙', accessory: '细链', scene: '影棚、浅色背景', style: '柔美人像、超写实', composition: '中景、稍高机位', camera: '平视、近景', light: '蛤蜊光、上下夹光去阴影', color: '柔和、高明度', emotion: '温柔、纯净、亲和', detail: '零阴影、皮肤通透', render: '次表面散射', post: '轻微柔焦', reference: '柔光人像' },
+    { group: '光影', name: '逆光·轮廓', subject: '女性、剪影感、发丝透光', clothing: '轻盈裙装', accessory: '耳饰', scene: '户外、开阔背景', style: '唯美写实、逆光', composition: '三分法、中景', camera: '平视、中景', light: '强逆光、轮廓光、镜头光晕', color: '暖金、高光溢出', emotion: '轻灵、温柔、自由', detail: '发丝透光、边缘光', render: '次表面散射', post: '光晕、耀斑', reference: '逆光人像' },
+    { group: '光影', name: '黄金时刻·暖阳', subject: '女性、自然状态、松弛感', clothing: '亚麻衬衫、长裙', accessory: '草帽、手链', scene: '户外草地、日落', style: '自然光写实、温暖', composition: '环境人像、三分法', camera: '长焦、中景', light: '黄金时刻、低角度暖阳', color: '金橙、暖调', emotion: '温暖、松弛、幸福', detail: '皮肤暖光、发丝金边', render: '次表面散射', post: '轻微光晕', reference: '自然光摄影' },
+    { group: '光影', name: '霓虹·实景光', subject: '女性、冷艳、夜行感', clothing: '皮衣、短裙', accessory: '金属饰品', scene: '霓虹招牌下、雨夜', style: '赛博写实、夜景', composition: '近景、反射构图', camera: '平视、近景', light: '霓虹实景光、双色对撞', color: '品红青绿、高饱和', emotion: '冷艳、魅惑、疏离', detail: '皮肤映色、雨滴反光', render: '次表面散射', post: '光晕、颗粒', reference: '霓虹夜景' },
+    { group: '光影', name: '高调·明亮', subject: '女性、干净气质、明亮笑容', clothing: '白色衬衫、浅色裙', accessory: '细链', scene: '白色影棚、极简', style: '高调人像、商业质感', composition: '居中构图、中景', camera: '平视、中景', light: '高调布光、几乎无阴影', color: '白净、高明度', emotion: '开朗、纯净、亲和', detail: '皮肤通透、细节干净', render: '次表面散射', post: '轻微锐化', reference: '商业人像' },
+    { group: '光影', name: '低调·暗调', subject: '女性、神秘气质、眼神深邃', clothing: '深色衣物、丝绒', accessory: '金属点缀', scene: '暗场、黑色背景', style: '低调人像、电影感', composition: '特写、留暗部', camera: '平视、特写', light: '单点侧光、大面积阴影', color: '暗调、点状高光', emotion: '神秘、危险、魅惑', detail: '眼神光、皮肤暗部层次', render: '次表面散射', post: '暗角、颗粒', reference: '低调人像' },
+    { group: '光影', name: '窗光·柔和', subject: '女性、安静、居家感', clothing: '宽松针织、家居服', accessory: '无', scene: '窗边、纱帘', style: '自然光写实、温柔', composition: '侧身、中景', camera: '平视、中景', light: '单侧窗光、柔和过渡', color: '奶油白、暖灰', emotion: '安静、温柔、私密', detail: '纱帘透光、皮肤柔和', render: '次表面散射', post: '轻微颗粒', reference: '窗光人像' },
+    { group: '光影', name: '烛光·暧昧', subject: '女性、氛围感、眼神迷离', clothing: '薄纱、丝质睡衣', accessory: '细链', scene: '暗室、烛光晚餐', style: '氛围写实、暖调', composition: '近景、特写', camera: '平视、近景', light: '烛光、低色温、摇曳', color: '橙红、深暖调', emotion: '暧昧、慵懒、魅惑', detail: '烛光映脸、阴影摇曳', render: '次表面散射', post: '柔光、颗粒', reference: '烛光人像' },
+    // ---- 风格 ----
+    { group: '风格', name: '赛博·机甲', subject: '女性、未来感、机甲风格', clothing: '机甲装、紧身战衣', accessory: '发光饰品、机械配件', scene: '未来都市、霓虹雨夜', style: '赛博朋克、超写实', composition: '纵深构图、广角', camera: '低角度、广角', light: '霓虹折射、科技光', color: '高饱和、霓虹冷调', emotion: '冷艳、疏离、魅惑、强势', detail: '机械质感、发光细节', render: '次表面散射、金属光泽', post: '光晕、噪点颗粒', reference: '赛博朋克' },
+    { group: '风格', name: '奇幻·精灵', subject: '女性、精灵气质、空灵仙气', clothing: '精灵长裙、轻纱装束', accessory: '花冠、耳坠', scene: '奇幻森林、光影斑驳', style: '奇幻、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '斑驳光影、柔光', color: '梦幻、清透色调', emotion: '空灵、温柔、仙气、神秘', detail: '轻纱质感、发丝细节', render: '次表面散射、光感', post: '光晕、轻微颗粒', reference: '奇幻插画' },
+    { group: '风格', name: '动漫·二次元', subject: '女性、二次元、精致动漫风', clothing: '动漫装束、角色服饰', accessory: '发饰、饰品', scene: '动漫场景、梦幻背景', style: '二次元、动漫风格', composition: '中景、动漫构图', camera: '平视、近景', light: '明亮柔光、动漫光感', color: '高饱和、动漫色调', emotion: '可爱、魅惑、元气、撩人', detail: '动漫细节、发丝细节', render: '动漫渲染', post: '轻微颗粒', reference: '二次元插画' },
+    { group: '风格', name: '油画·古典', subject: '女性、古典美感、端庄', clothing: '复古长裙、丝绒', accessory: '珍珠、缎带', scene: '古典室内、帷幔', style: '古典油画、笔触质感', composition: '三角构图、全身', camera: '平视、中景', light: '柔和天光、窗侧光', color: '暗棕金、油画色', emotion: '端庄、静谧、优雅', detail: '笔触肌理、布料褶皱', render: '油画质感', post: '画布纹理', reference: '古典油画' },
+    { group: '风格', name: '水墨·写意', subject: '女性、东方气韵、含蓄', clothing: '素色长衫、飘逸', accessory: '玉佩、发簪', scene: '留白背景、远山', style: '水墨写意、国画', composition: '大量留白、对角构图', camera: '平视、全身', light: '均匀漫射、无硬阴影', color: '墨黑、留白', emotion: '含蓄、宁静、出尘', detail: '墨色晕染、笔锋', render: '水墨渲染', post: '宣纸纹理', reference: '水墨画' },
+    { group: '风格', name: '胶片·柯达', subject: '女性、日常感、真实', clothing: '休闲装、牛仔', accessory: '极简', scene: '日常街景、生活场景', style: '柯达胶片、暖调写实', composition: '随手抓拍、三分法', camera: '35mm 定焦、中景', light: '自然光、轻微过曝', color: '暖黄、红晕', emotion: '真实、放松、怀旧', detail: '胶片颗粒、轻微漏光', render: '胶片质感', post: '柯达颗粒、光晕', reference: '柯达胶片' },
+    { group: '风格', name: '胶片·富士', subject: '女性、清新感、通透', clothing: '清新裙装', accessory: '细链', scene: '街角、绿植背景', style: '富士胶片、青绿调', composition: '中景、留白', camera: '50mm、近景', light: '柔和自然光、阴天', color: '青绿、低饱和', emotion: '清新、安静、温柔', detail: '细腻颗粒、肤色通透', render: '胶片质感', post: '富士颗粒', reference: '富士胶片' },
+    { group: '风格', name: '极简·留白', subject: '女性、极简造型、气质纯净', clothing: '纯色极简剪裁', accessory: '无或极简', scene: '纯色背景、大量留白', style: '极简主义、商业摄影', composition: '大量留白、黄金比例', camera: '平视、中景', light: '均匀柔光、单侧微光', color: '单色系、低饱和', emotion: '安静、高级、疏离', detail: '线条干净、质感克制', render: '次表面散射', post: '轻微锐化', reference: '极简摄影' },
+    // ---- 二次元 ----
+    { group: '二次元', name: '萌系·日常', subject: '少女、动漫脸、大眼睛、呆毛', clothing: '水手服、短袜、制服鞋', accessory: '发卡、小挎包', scene: '校园走廊、午后阳光', style: '日系萌系、赛璐璐上色', composition: '中景、动漫构图', camera: '平视、近景', light: '明亮柔光、高光点缀', color: '高饱和、粉彩色调', emotion: '元气、可爱、害羞、活泼', detail: '发丝分层、眼睛高光', render: '动漫赛璐璐渲染', post: '轻微锐化、光斑', reference: '日系萌系动画' },
+    { group: '二次元', name: '赛博·动漫', subject: '少女、义体改造、发光纹路', clothing: '机能外套、紧身战斗服', accessory: '机械耳机、发光饰件', scene: '霓虹都市、全息广告', style: '赛博朋克动画、厚涂', composition: '广角、纵深构图', camera: '低角度、广角', light: '霓虹实景光、屏幕映光', color: '霓虹蓝紫、高对比', emotion: '冷艳、疏离、酷飒', detail: '机械接缝、发光线条', render: '动漫厚涂渲染', post: '光晕、故障感', reference: '赛博朋克动画' },
+    { group: '二次元', name: '国风·仙侠', subject: '女子、仙姿、长发飘逸', clothing: '广袖流仙裙、飘带', accessory: '发簪、玉饰', scene: '云海仙山、宫殿飞檐', style: '国风动画、水墨渲染', composition: '留白构图、全身', camera: '平视、全身', light: '柔光、云隙光', color: '青白、淡金', emotion: '清冷、仙气、孤高', detail: '飘带流动、发丝飞扬', render: '国风动漫渲染', post: '光晕、雾霭', reference: '国风动画' },
+    { group: '二次元', name: '少年漫·热血', subject: '少年、锐利眼神、战斗姿态', clothing: '战袍、护具、披风', accessory: '武器、绷带', scene: '废墟战场、风暴', style: '少年漫、粗线条厚涂', composition: '对角构图、动态', camera: '低角度、仰拍', light: '强逆光、爆炸光效', color: '高饱和、强对比', emotion: '热血、坚毅、愤怒', detail: '肌肉线条、服装破碎', render: '少年漫渲染', post: '速度线、冲击波', reference: '热血少年漫' },
+    { group: '二次元', name: '少女漫·唯美', subject: '少女、柔美五官、长发', clothing: '连衣裙、蕾丝边', accessory: '蝴蝶结、花饰', scene: '花海、飘落花瓣', style: '少女漫、柔光唯美', composition: '居中构图、半身', camera: '平视、近景', light: '柔光、逆光发丝', color: '粉紫、柔和渐变', emotion: '心动、羞涩、温柔', detail: '眼睫毛、发丝柔顺', render: '少女漫渲染', post: '柔光、星光点缀', reference: '少女漫画' },
+    { group: '二次元', name: '治愈系·暖', subject: '少女、柔和笑容、松弛', clothing: ' oversized 毛衣、短裙', accessory: '围巾、小动物', scene: '暖色小屋、午后', style: '治愈系动画、厚涂', composition: '中景、温馨构图', camera: '平视、中景', light: '暖调窗光、柔和', color: '暖黄、奶咖色', emotion: '安心、温暖、治愈', detail: '毛绒质感、光线暖意', render: '治愈系渲染', post: '轻微颗粒、光斑', reference: '治愈系动画' },
+    { group: '二次元', name: '蒸汽波·动漫', subject: '少女、复古未来感', clothing: '高腰裤、亮片上衣', accessory: '太阳镜、大耳环', scene: '粉紫渐变背景、几何图形', style: '蒸汽波、复古动漫', composition: '居中、对称', camera: '平视、中景', light: '霓虹粉紫、弥散光', color: '粉紫青、高饱和', emotion: '慵懒、酷、怀旧', detail: '网格线、镭射光泽', render: '蒸汽波动漫渲染', post: '扫描线、VHS 噪点', reference: '蒸汽波美学' },
+    { group: '二次元', name: '哥特·萝莉', subject: '少女、苍白肤色、哥特妆容', clothing: '洛丽塔蓬裙、蕾丝、束腰', accessory: '蝴蝶结、十字架', scene: '哥特教堂、彩窗', style: '哥特动画、暗调厚涂', composition: '居中构图、全身', camera: '平视、中景', light: '彩窗透光、暗调', color: '黑红、暗紫', emotion: '神秘、冷漠、病娇', detail: '蕾丝细节、缎面反光', render: '哥特动漫渲染', post: '暗角、颗粒', reference: '哥特洛丽塔' },
+    { group: '二次元', name: 'JK·制服', subject: '少女、清纯、双马尾', clothing: 'JK 制服、百褶裙、学生袜', accessory: '书包、发绳', scene: '樱花校道、放学时分', style: '日系动画、赛璐璐', composition: '中景、三分法', camera: '平视、中景', light: '黄金时刻、暖阳', color: '樱花粉、暖调', emotion: '青涩、元气、期待', detail: '裙摆褶皱、发丝', render: '赛璐璐渲染', post: '轻微光晕', reference: '校园动画' },
+    { group: '二次元', name: '女仆·咖啡厅', subject: '少女、女仆装、微笑', clothing: '女仆装、围裙、头饰', accessory: '托盘、蝴蝶结', scene: '女仆咖啡厅、暖光', style: '日系动画、明亮厚涂', composition: '中景、正面', camera: '平视、中景', light: '室内暖光、柔和', color: '黑白配、暖粉点缀', emotion: '甜美、殷勤、害羞', detail: '蕾丝围裙、缎带', render: '动漫厚涂渲染', post: '轻微锐化', reference: '女仆题材动画' },
+    { group: '二次元', name: '和风·巫女', subject: '少女、巫女、清冷气质', clothing: '巫女服、红白配色', accessory: '御币、发带', scene: '神社、石阶、鸟居', style: '和风动画、厚涂', composition: '对称构图、全身', camera: '平视、中景', light: '晨光、树影斑驳', color: '红白、青绿', emotion: '肃穆、清冷、温柔', detail: '布料垂坠、木纹', render: '和风动漫渲染', post: '轻微颗粒', reference: '和风动画' },
+    { group: '二次元', name: '机甲·少女', subject: '少女、机甲驾驶员、坚毅', clothing: '驾驶服、装甲部件', accessory: '头盔、接口装置', scene: '机库、巨型机体背景', style: '机甲动画、精密厚涂', composition: '低角度、仰拍全身', camera: '低角度、广角', light: '机库冷光、警示灯', color: '金属灰、警示橙', emotion: '坚定、紧张、使命感', detail: '装甲接缝、金属划痕', render: '机甲动漫渲染', post: '镜头光晕、颗粒', reference: '机甲动画' },
+    { group: '二次元', name: '魔法·少女', subject: '少女、魔法阵、飘逸长发', clothing: '魔法少女装、蓬蓬裙', accessory: '魔杖、星星饰品', scene: '夜空、魔法阵光效', style: '魔法少女动画、高饱和', composition: '动态构图、全身', camera: '低角度、仰拍', light: '魔法光效、轮廓光', color: '粉黄蓝、高饱和', emotion: '坚定、闪耀、纯真', detail: '星光粒子、缎带飞舞', render: '魔法少女渲染', post: '光斑、粒子', reference: '魔法少女动画' },
+    { group: '二次元', name: '暗黑·病娇', subject: '少女、病娇眼神、凌乱发丝', clothing: '破损校服、绷带', accessory: '刀具、锁链', scene: '废弃教室、血迹暗示', style: '暗黑动画、低饱和', composition: '特写、压迫感构图', camera: '平视、特写', light: '顶光、强烈阴影', color: '暗红、灰绿低饱和', emotion: '疯狂、执念、危险', detail: '眼神空洞、发丝凌乱', render: '暗黑动漫渲染', post: '噪点、暗角', reference: '暗黑系动画' },
+    { group: '二次元', name: '泳装·夏日', subject: '少女、元气、健康肤色', clothing: '动漫泳装、比基尼', accessory: '泳圈、太阳镜', scene: '夏日海滩、蓝天白云', style: '日系动画、明亮', composition: '中景、动态', camera: '平视、中景', light: '强烈阳光、水面反光', color: '高饱和、海蓝橙', emotion: '开朗、活力、害羞', detail: '水珠、湿发', render: '动漫渲染', post: '光晕、水花', reference: '夏日动画' },
+    { group: '二次元', name: '圣诞·限定', subject: '少女、节日装扮、笑容', clothing: '圣诞装、短裙、披肩', accessory: '圣诞帽、礼物', scene: '雪夜街道、彩灯', style: '日系动画、节日氛围', composition: '中景、暖构图', camera: '平视、中景', light: '彩灯暖光、雪地反光', color: '红绿金、暖调', emotion: '欢快、期待、温暖', detail: '绒毛边、雪花', render: '动漫渲染', post: '光斑、雪花', reference: '节日动画' },
+    { group: '二次元', name: '厚涂·插画', subject: '少女、立体感、情绪化', clothing: '设计感服装', accessory: '饰品点缀', scene: '抽象背景、色块', style: '厚涂插画、笔触感', composition: '自由构图、半身', camera: '平视、近景', light: '戏剧化打光、色块明暗', color: '浓烈、对比色', emotion: '情绪化、张力', detail: '笔触肌理、厚涂层次', render: '厚涂插画渲染', post: '画布纹理', reference: '商业插画' },
+    { group: '二次元', name: '像素·复古游戏', subject: '少女、像素化、8bit 风格', clothing: '像素服装', accessory: '像素道具', scene: '像素场景、复古游戏画面', style: '像素艺术、8bit', composition: '游戏画面构图', camera: '固定视角', light: '像素明暗、无渐变', color: '限定色板、高对比', emotion: '怀旧、可爱', detail: '像素颗粒、轮廓描边', render: '像素渲染', post: '扫描线', reference: '复古游戏' },
+    // ---- 大尺度 ----
+    { group: '大尺度', name: '大尺度·魅惑', subject: '女性、极致妖艳、勾人气质', clothing: '极短裙装、诱惑辣妹风', accessory: '脚踝缀饰、细带', scene: '卧室、私密氛围', style: '超写实、电影级质感', composition: '景深透视、身体曲线构图', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、肉感肤色', emotion: '魅惑、撩人、妖娆、挑逗、性感', detail: '皮肤纹理、身体细节清晰', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '艺术人体摄影' },
+    { group: '大尺度', name: '大尺度·极致', subject: '女性、极致性感、成熟魅惑', clothing: '极少布料、诱惑装束', accessory: '脚踝缀饰、细绳', scene: '卧室、昏暗暖光', style: '超写实、艺术人体', composition: '景深透视、聚焦身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒轮廓', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、妖娆、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤质感', post: '噪点颗粒、电影感', reference: '艺术人体摄影' },
+    { group: '大尺度', name: '大尺度·诱惑', subject: '女性、极致诱惑、性感撩人', clothing: '透明薄纱、极少布料', accessory: '脚踝缀饰、细带', scene: '私密卧室、暧昧氛围', style: '超写实、艺术人体', composition: '景深透视、身体特写', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、挑逗、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '艺术人体摄影' },
+    { group: '大尺度', name: '大尺度·妖娆', subject: '女性、妖娆魅惑、极致风情', clothing: '紧身诱惑装、极少布料', accessory: '脚踝缀饰、细绳', scene: '昏暗卧室、暧昧灯光', style: '超写实、电影级质感', composition: '景深透视、身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒', color: '陶瓷质感、暖调肤色', emotion: '妖娆、魅惑、撩人、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '艺术人体摄影' },
+    { group: '大尺度', name: '大尺度·艺术人体', subject: '女性、艺术人体、极致美感', clothing: '艺术装束、极少布料', accessory: '脚踝缀饰、细带', scene: '摄影棚、柔和光影', style: '超写实、艺术人体', composition: '景深透视、艺术构图', camera: '低角度、特写', light: '漫反射、柔和补光', color: '陶瓷质感、艺术色调', emotion: '魅惑、优雅、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、电影感', reference: '艺术人体摄影' },
+    { group: '大尺度', name: '大尺度·浴光', subject: '女性、湿身诱惑、光影斑驳', clothing: '浴巾、湿透薄纱', accessory: '细链、脚踝缀饰', scene: '浴室、水汽与窗光', style: '超写实、氛围质感', composition: '景深透视、近景', camera: '低角度、近景', light: '窗光斜射、水汽漫射', color: '暖白、湿润肤色', emotion: '魅惑、慵懒、撩人、性感', detail: '水珠、湿发贴肤', render: '次表面散射、水润', post: '柔光、颗粒', reference: '艺术人体摄影' },
   ];
 
   function presetValues(preset) {
     // 预设只写差异字段，画面要求 / 请避免 用共用基底补全
     const values = { ...BASE_VALUES };
     for (const [k, v] of Object.entries(preset)) {
-      if (k === 'name') continue;
+      if (k === 'name' || k === 'group') continue;
       values['draw-p-' + k] = v;
     }
     return values;
@@ -4442,7 +4498,16 @@ function bind() {
     const host = $('#draw-presets');
     if (!host) return;
     host.innerHTML = '';
+    let lastGroup = '';
     PRESETS.forEach(p => {
+      // 分组标题占一整行，用来把 70 多套预设分开，否则一排全是胶囊看不清
+      if (p.group && p.group !== lastGroup) {
+        lastGroup = p.group;
+        const label = document.createElement('span');
+        label.className = 'preset-group-label';
+        label.textContent = p.group;
+        host.appendChild(label);
+      }
       const btn = document.createElement('button');
       btn.className = 'preset-chip';
       btn.dataset.preset = p.name;
@@ -4787,93 +4852,6 @@ function bind() {
       toast(r.message || '收藏失败', 'err');
     }
   };
-
-  // ---- 联网搜索标签 ----
-  // 走 /api/library/websearch，后端抓 Danbooru 公开标签库。搜到的标签点
-  // 「+」就加进当前分类的选中分组。
-  $('#market-web-toggle').onclick = () => {
-    const box = $('#market-web');
-    if (!box) return;
-    if (box.hasAttribute('hidden')) box.removeAttribute('hidden');
-    else box.setAttribute('hidden', '');
-  };
-
-  async function runWebSearch() {
-    const q = ($('#web-q').value || '').trim();
-    if (!q) { toast('先输入搜索词', 'err'); return; }
-    const host = $('#web-results');
-    if (host) host.innerHTML = '<span class="hint">搜索中…</span>';
-    try {
-      const r = await fetch('/api/library/websearch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          q,
-          limit: 40,
-          artist: $('#web-artist').checked,
-          copyright: $('#web-copyright').checked,
-        }),
-      }).then(x => x.json());
-      if (!r.ok) {
-        if (host) host.innerHTML = `<span class="hint">${escapeHtml(r.message || '搜索失败')}</span>`;
-        return;
-      }
-      renderWebResults(r.items || [], r.translated && r.translated !== q ? r.translated : '');
-    } catch (e) {
-      if (host) host.innerHTML = `<span class="hint">搜索失败：${escapeHtml(String(e))}</span>`;
-    }
-  }
-
-  function renderWebResults(items, translated) {
-    const host = $('#web-results');
-    if (!host) return;
-    host.innerHTML = '';
-    if (!items.length) {
-      host.innerHTML = '<span class="hint">没有搜到标签。换个词试试。</span>';
-      return;
-    }
-    if (translated) {
-      const tip = document.createElement('span');
-      tip.className = 'hint';
-      tip.style.width = '100%';
-      tip.textContent = `中文已换成「${translated}」去搜`;
-      host.appendChild(tip);
-    }
-    items.forEach(it => {
-      const chip = document.createElement('span');
-      chip.className = 'web-item';
-      chip.innerHTML = `${escapeHtml(it.name)} <span class="wcount">${it.count || 0}</span>`;
-      const add = document.createElement('button');
-      add.className = 'wadd';
-      add.textContent = '+';
-      add.title = '加进当前分类的选中分组';
-      add.onclick = async () => {
-        const sel = $('#admin-group-sel');
-        const group = sel ? sel.value : '';
-        if (!group) {
-          toast('先在「管理」里选一个分组', 'err');
-          return;
-        }
-        const r = await libraryPost('/api/library/add', {
-          category: Market.cat, group, keyword: it.name,
-        });
-        if (r.ok) {
-          add.textContent = '✓';
-          add.disabled = true;
-        }
-      };
-      chip.appendChild(add);
-      host.appendChild(chip);
-    });
-  }
-
-  $('#web-search').onclick = runWebSearch;
-  const webQ = $('#web-q');
-  if (webQ) {
-    webQ.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); runWebSearch(); }
-    });
-  }
 
   // ---- drawing panel
   const cancelBtn = $('#draw-cancel');
