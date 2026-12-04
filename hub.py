@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import comfy_backend
 import config
 import download
+import prompt_library
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(HERE, "ui")
@@ -2339,6 +2340,8 @@ class Handler(BaseHTTPRequestHandler):
                 for kv in qs.split("&") if kv
             )
             self._json(read_chats(restore_images=not no_images))
+        elif path == "/api/library":
+            self._json(prompt_library.load())
         elif path.startswith("/audio/"):
             self._serve_audio(path[len("/audio/"):])
         elif path.startswith("/v1/"):
@@ -2433,6 +2436,62 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "message": "bad payload"}, 400)
                 return
             self._json(sd_save(payload if isinstance(payload, dict) else {}))
+        elif path == "/api/library/add":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.add_keyword(
+                str(payload.get("category") or ""),
+                str(payload.get("group") or ""),
+                str(payload.get("keyword") or ""),
+            ))
+        elif path == "/api/library/remove":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.remove_keyword(
+                str(payload.get("category") or ""),
+                str(payload.get("group") or ""),
+                str(payload.get("keyword") or ""),
+            ))
+        elif path == "/api/library/category":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.add_category(
+                str(payload.get("id") or ""),
+                str(payload.get("name") or ""),
+            ))
+        elif path == "/api/library/group":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.add_group(
+                str(payload.get("category") or ""),
+                str(payload.get("group") or ""),
+            ))
+        elif path == "/api/library/random":
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                payload = {}
+            payload = payload if isinstance(payload, dict) else {}
+            self._json(prompt_library.random_keywords(
+                payload.get("category") or None,
+                int(payload.get("n") or 5),
+            ))
         elif path == "/api/sd/interrupt":
             self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/chats/export":

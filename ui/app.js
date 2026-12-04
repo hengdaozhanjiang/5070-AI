@@ -4342,6 +4342,376 @@ function bind() {
     $('#draw-prompt').focus();
   };
 
+  // ---- 结构化提示词组装 ----
+  // 把主体/服装/风格等字段各填各的，一键拼成一段完整提示词。字段是自由
+  // 文本，想写什么就写什么。组装结果写进 #draw-prompt，生成时直接用它。
+  const PROMPT_FIELDS = [
+    ['主体', 'draw-p-subject'],
+    ['服装', 'draw-p-clothing'],
+    ['配饰', 'draw-p-accessory'],
+    ['场景', 'draw-p-scene'],
+    ['画面风格', 'draw-p-style'],
+    ['构图', 'draw-p-composition'],
+    ['镜头', 'draw-p-camera'],
+    ['光线', 'draw-p-light'],
+    ['色彩', 'draw-p-color'],
+    ['人物情绪', 'draw-p-emotion'],
+    ['细节与质感', 'draw-p-detail'],
+    ['渲染与材质', 'draw-p-render'],
+    ['后期与特效', 'draw-p-post'],
+    ['参考风格', 'draw-p-reference'],
+    ['画面要求', 'draw-p-quality'],
+  ];
+
+  function assemblePrompt() {
+    const parts = [];
+    for (const [label, id] of PROMPT_FIELDS) {
+      const el = document.getElementById(id);
+      const v = (el && el.value || '').trim();
+      if (v) parts.push(`${label}：${v}`);
+    }
+    return parts.join('；');
+  }
+
+  function assembleNegative() {
+    const el = document.getElementById('draw-p-avoid');
+    return (el && el.value || '').trim();
+  }
+
+  // 预设组合：点一个就把整套字段填好。字段都是自由文本，你随时可以
+  // 在填好的基础上改，或者自己往里加任意大尺度提示词。
+  //
+  // BASE_VALUES 是每套共用的画面要求 / 请避免，PRESETS 只写各自差异，
+  // 合并时自动补全，这样预设可以写得很多而代码不臃肿。
+  const BASE_VALUES = {
+    'draw-p-quality': '高分辨率，构图精良，光影细腻，色彩层次分明，边缘清晰，纹理细节丰富',
+    'draw-p-avoid': '低分辨率、严重噪点、畸变、构图凌乱、不自然的人体比例或表情',
+  };
+
+  const PRESETS = [
+    { name: '新中式·魅惑', subject: '女性、超高颜值、精致五官', clothing: '超短裙、辣妹风、修身剪裁', accessory: '脚踝缀饰、细链', scene: '卧室、暖色氛围灯', style: '新中式、超写实风格', composition: '景深透视、主体居中', camera: '低角度、仰拍', light: '漫反射、柔和补光', color: '陶瓷质感、暖调', emotion: '蔑视、性感、妩媚、妖娆、撩人、魅惑', detail: '纹理清晰、皮肤细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '曼·雷' },
+    { name: '都市·夜霓虹', subject: '女性、冷艳气质、身材高挑', clothing: '露肩紧身裙、都市辣妹风', accessory: '耳饰、颈链', scene: '夜晚都市街道、霓虹灯', style: '赛博朋克、超写实', composition: '纵深构图、前景虚化', camera: '低角度、广角', light: '霓虹折射、侧逆光', color: '高饱和、霓虹冷调', emotion: '疏离、冷艳、魅惑、自信', detail: '发丝细节、金属质感', render: '次表面散射、光泽材质', post: '光晕、噪点颗粒', reference: '田中达也' },
+    { name: '古风·仕女', subject: '女性、古典气质、温婉容颜', clothing: '汉服、齐胸襦裙', accessory: '步摇、玉佩', scene: '古风庭院、竹林', style: '工笔写意、超写实', composition: '留白构图、对称', camera: '平视、中景', light: '柔和自然光、晨光', color: '淡彩、水墨质感', emotion: '温婉、含蓄、端庄、灵动', detail: '织物纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '陈逸飞' },
+    { name: '清纯·邻家', subject: '女性、清纯干净、邻家气质', clothing: '白衬衫、短裙、清新搭配', accessory: '发带、细项链', scene: '阳光客厅、温馨日常', style: '日系、超写实', composition: '中景、柔和留白', camera: '平视、近景', light: '自然柔光、窗光', color: '低饱和、清新色调', emotion: '温柔、羞涩、自然、清新', detail: '肤质细腻、自然细节', render: '次表面散射', post: '轻微颗粒', reference: '小林未郁' },
+    { name: '职场·御姐', subject: '女性、成熟干练、气场强大', clothing: '职业套装、包臀裙、高跟鞋', accessory: '耳钉、腕饰', scene: '现代办公室、落地窗', style: '都市写实、商务质感', composition: '中景、居中构图', camera: '平视、仰拍', light: '冷调室内光、轮廓光', color: '低饱和、高级灰调', emotion: '自信、冷峻、干练、从容', detail: '面料质感、妆容细节', render: '次表面散射', post: '轻微颗粒', reference: '时尚摄影' },
+    { name: '校园·青春', subject: '女性、青春活力、清纯可爱', clothing: '校服、百褶裙', accessory: '发卡、书包', scene: '校园操场、教室', style: '日系、超写实', composition: '中景、自然构图', camera: '平视、近景', light: '明亮自然光、阳光', color: '清新、明亮色调', emotion: '活泼、羞涩、元气、自然', detail: '肤质细腻、织物细节', render: '次表面散射', post: '轻微颗粒', reference: '日系摄影' },
+    { name: '海滩·度假', subject: '女性、健康阳光、身材匀称', clothing: '比基尼、度假裙装', accessory: '草帽、项链', scene: '海滩、阳光、海浪', style: '写实、阳光质感', composition: '全景、纵深构图', camera: '平视、中景', light: '强烈阳光、逆光', color: '明亮、暖调海蓝', emotion: '放松、自信、阳光、愉悦', detail: '皮肤质感、水花细节', render: '次表面散射、光泽', post: '轻微光晕、颗粒', reference: '时尚摄影' },
+    { name: '泳池·比基尼', subject: '女性、性感健康、身材火辣', clothing: '比基尼、性感泳装', accessory: '泳镜、项链', scene: '泳池、水面波光', style: '写实、诱惑质感', composition: '景深透视、中景', camera: '低角度、近景', light: '水面折射光、柔光', color: '清透、水润色调', emotion: '魅惑、自信、撩人、性感', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '时尚摄影' },
+    { name: '卧室·私密', subject: '女性、温柔性感、私密氛围', clothing: '睡裙、薄纱装束', accessory: '项链、发饰', scene: '卧室、柔和暖光', style: '写实、氛围质感', composition: '景深透视、近景', camera: '低角度、近景', light: '漫反射、暖调氛围光', color: '暖调、柔粉色调', emotion: '温柔、妩媚、慵懒、撩人', detail: '织物质感、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '曼·雷' },
+    { name: '浴室·蒸汽', subject: '女性、湿发性感、氛围感', clothing: '浴巾、薄纱装束', accessory: '项链、发饰', scene: '浴室、蒸汽水汽', style: '写实、氛围质感', composition: '景深透视、中景', camera: '低角度、近景', light: '漫反射、柔光水汽', color: '清透、冷调暖光', emotion: '魅惑、慵懒、性感、撩人', detail: '湿肤质感、水珠细节', render: '次表面散射、水润', post: '光晕、噪点颗粒', reference: '曼·雷' },
+    { name: '黑丝·御姐', subject: '女性、成熟性感、御姐气质', clothing: '黑色丝袜、包臀裙、高跟鞋', accessory: '耳饰、项链', scene: '都市室内、暗调氛围', style: '写实、性感质感', composition: '景深透视、腿部构图', camera: '低角度、近景', light: '侧光、柔光', color: '低饱和、暗调高级', emotion: '魅惑、冷艳、性感、撩人', detail: '丝袜质感、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '时尚摄影' },
+    { name: '制服·诱惑', subject: '女性、性感魅惑、制服诱惑', clothing: '制服、短裙、领结', accessory: '领饰、项链', scene: '室内、暧昧氛围', style: '写实、诱惑质感', composition: '景深透视、中景', camera: '低角度、近景', light: '漫反射、暖调氛围光', color: '暖调、对比色调', emotion: '魅惑、撩人、性感、挑逗', detail: '织物纹理、肤质细节', render: '次表面散射', post: '噪点颗粒、柔光', reference: '时尚摄影' },
+    { name: '旗袍·东方', subject: '女性、东方韵味、优雅身段', clothing: '旗袍、修身剪裁', accessory: '耳坠、手链', scene: '中式房间、古典陈设', style: '新中式、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '柔和暖光、侧光', color: '复古、东方暖调', emotion: '优雅、妩媚、端庄、撩人', detail: '织物纹理、身段细节', render: '次表面散射', post: '噪点颗粒、电影感', reference: '陈逸飞' },
+    { name: '和风·艺伎', subject: '女性、和风典雅、神秘气质', clothing: '和服、传统装束', accessory: '发簪、纸伞', scene: '日式庭院、竹林', style: '和风、超写实', composition: '留白构图、中景', camera: '平视、中景', light: '柔和自然光、暮光', color: '淡雅、和风色调', emotion: '神秘、优雅、含蓄、魅惑', detail: '和服纹理、发饰细节', render: '次表面散射', post: '轻微颗粒', reference: '浮世绘' },
+    { name: '欧美·时尚', subject: '女性、欧美超模、立体五官', clothing: '时尚高定、紧身裙装', accessory: '耳饰、项链', scene: '时尚 studio、极简背景', style: '时尚大片、超写实', composition: '中景、时尚构图', camera: '平视、特写', light: '专业布光、轮廓光', color: '高饱和、时尚色调', emotion: '自信、冷艳、气场、魅惑', detail: '妆容细节、面料质感', render: '次表面散射、光泽', post: '轻微颗粒', reference: 'Vogue 摄影' },
+    { name: '复古·胶片', subject: '女性、复古韵味、胶片质感', clothing: '复古裙装、年代感装束', accessory: '耳饰、发带', scene: '复古室内、暖调陈设', style: '胶片质感、复古写实', composition: '中景、电影构图', camera: '平视、近景', light: '暖调、胶片光感', color: '复古、暖黄调', emotion: '慵懒、妩媚、怀旧、撩人', detail: '胶片颗粒、肤质细节', render: '次表面散射', post: '胶片颗粒、光晕', reference: '复古摄影' },
+    { name: '赛博·机甲', subject: '女性、未来感、机甲风格', clothing: '机甲装、紧身战衣', accessory: '发光饰品、机械配件', scene: '未来都市、霓虹雨夜', style: '赛博朋克、超写实', composition: '纵深构图、广角', camera: '低角度、广角', light: '霓虹折射、科技光', color: '高饱和、霓虹冷调', emotion: '冷艳、疏离、魅惑、强势', detail: '机械质感、发光细节', render: '次表面散射、金属光泽', post: '光晕、噪点颗粒', reference: '赛博朋克' },
+    { name: '奇幻·精灵', subject: '女性、精灵气质、空灵仙气', clothing: '精灵长裙、轻纱装束', accessory: '花冠、耳坠', scene: '奇幻森林、光影斑驳', style: '奇幻、超写实', composition: '景深透视、中景', camera: '平视、近景', light: '斑驳光影、柔光', color: '梦幻、清透色调', emotion: '空灵、温柔、仙气、神秘', detail: '轻纱质感、发丝细节', render: '次表面散射、光感', post: '光晕、轻微颗粒', reference: '奇幻插画' },
+    { name: '动漫·二次元', subject: '女性、二次元、精致动漫风', clothing: '动漫装束、角色服饰', accessory: '发饰、饰品', scene: '动漫场景、梦幻背景', style: '二次元、动漫风格', composition: '中景、动漫构图', camera: '平视、近景', light: '明亮柔光、动漫光感', color: '高饱和、动漫色调', emotion: '可爱、魅惑、元气、撩人', detail: '动漫细节、发丝细节', render: '动漫渲染', post: '轻微颗粒', reference: '二次元插画' },
+    { name: '大尺度·魅惑', subject: '女性、极致妖艳、勾人气质', clothing: '极短裙装、诱惑辣妹风', accessory: '脚踝缀饰、细带', scene: '卧室、私密氛围', style: '超写实、电影级质感', composition: '景深透视、身体曲线构图', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、肉感肤色', emotion: '魅惑、撩人、妖娆、挑逗、性感', detail: '皮肤纹理、身体细节清晰', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
+    { name: '大尺度·极致', subject: '女性、极致性感、成熟魅惑', clothing: '极少布料、诱惑装束', accessory: '脚踝缀饰、细绳', scene: '卧室、昏暗暖光', style: '超写实、艺术人体', composition: '景深透视、聚焦身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒轮廓', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、妖娆、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤质感', post: '噪点颗粒、电影感', reference: '曼·雷' },
+    { name: '大尺度·诱惑', subject: '女性、极致诱惑、性感撩人', clothing: '透明薄纱、极少布料', accessory: '脚踝缀饰、细带', scene: '私密卧室、暧昧氛围', style: '超写实、艺术人体', composition: '景深透视、身体特写', camera: '低角度、特写', light: '漫反射、暖调氛围光', color: '陶瓷质感、暖肤色', emotion: '魅惑、撩人、挑逗、极致性感', detail: '皮肤纹理、身体细节丰富', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
+    { name: '大尺度·妖娆', subject: '女性、妖娆魅惑、极致风情', clothing: '紧身诱惑装、极少布料', accessory: '脚踝缀饰、细绳', scene: '昏暗卧室、暧昧灯光', style: '超写实、电影级质感', composition: '景深透视、身体曲线', camera: '低角度、特写', light: '漫反射、侧光勾勒', color: '陶瓷质感、暖调肤色', emotion: '妖娆、魅惑、撩人、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、柔光', reference: '曼·雷' },
+    { name: '大尺度·艺术人体', subject: '女性、艺术人体、极致美感', clothing: '艺术装束、极少布料', accessory: '脚踝缀饰、细带', scene: '艺术 studio、柔和光影', style: '超写实、艺术人体', composition: '景深透视、艺术构图', camera: '低角度、特写', light: '漫反射、柔和补光', color: '陶瓷质感、艺术色调', emotion: '魅惑、优雅、极致性感', detail: '皮肤纹理、身体细节', render: '次表面散射、真实肌肤', post: '噪点颗粒、电影感', reference: '艺术人体摄影' },
+  ];
+
+  function presetValues(preset) {
+    // 预设只写差异字段，画面要求 / 请避免 用共用基底补全
+    const values = { ...BASE_VALUES };
+    for (const [k, v] of Object.entries(preset)) {
+      if (k === 'name') continue;
+      values['draw-p-' + k] = v;
+    }
+    return values;
+  }
+
+  function applyPreset(preset) {
+    for (const [id, val] of Object.entries(presetValues(preset))) {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+    // 高亮选中的预设
+    $$('#draw-presets .preset-chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.preset === preset.name);
+    });
+    const hint = $('#draw-assemble-hint');
+    if (hint) hint.textContent = `已选「${preset.name}」，点「组装提示词」`;
+  }
+
+  function renderPresets() {
+    const host = $('#draw-presets');
+    if (!host) return;
+    host.innerHTML = '';
+    PRESETS.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-chip';
+      btn.dataset.preset = p.name;
+      btn.textContent = p.name;
+      btn.onclick = () => applyPreset(p);
+      host.appendChild(btn);
+    });
+  }
+
+  renderPresets();
+
+  // 组装：把字段拼成提示词写进主输入框
+  $('#draw-assemble').onclick = () => {
+    const text = assemblePrompt();
+    if (!text) {
+      toast('结构化字段还是空的，先选个预设或填几项', 'err');
+      return;
+    }
+    $('#draw-prompt').value = text;
+    const hint = $('#draw-assemble-hint');
+    if (hint) hint.textContent = `已组装 ${text.length} 字，点生成即可`;
+    toast('提示词已组装', 'ok');
+  };
+
+  // 展开/收起结构化区块
+  $('#draw-prompt-adv-toggle').onclick = () => {
+    const box = $('#draw-prompt-adv');
+    const label = $('#draw-prompt-adv-label');
+    if (!box) return;
+    const open = box.hasAttribute('hidden');
+    if (open) {
+      box.removeAttribute('hidden');
+      if (label) label.textContent = '收起结构化提示词';
+    } else {
+      box.setAttribute('hidden', '');
+      if (label) label.textContent = '结构化提示词';
+    }
+  };
+
+  // ---- 提示词市集 ----
+  // 分类标签页 → 分组关键词 → 点选打勾 → 一键组装成提示词。
+  // 词库由 hub 的 /api/library* 提供，可以在「管理」里增删，也可以直接改
+  // data/prompt-library.json。
+  const Market = {
+    data: null,        // 整份词库
+    cat: null,         // 当前分类 id
+    picked: new Set(), // 已选关键词
+    collapsed: new Set(), // 已收起的分组 key
+    admin: false,
+  };
+
+  function marketKey(catId, groupName) { return catId + '/' + groupName; }
+
+  async function loadLibrary() {
+    try {
+      Market.data = await fetch('/api/library').then(r => r.json());
+    } catch {
+      Market.data = { categories: [] };
+    }
+    if (!Market.cat && Market.data.categories && Market.data.categories.length) {
+      Market.cat = Market.data.categories[0].id;
+    }
+  }
+
+  function renderMarketTabs() {
+    const host = $('#market-tabs');
+    if (!host) return;
+    host.innerHTML = '';
+    (Market.data && Market.data.categories || []).forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'market-tab' + (c.id === Market.cat ? ' active' : '');
+      b.textContent = c.name;
+      b.onclick = () => {
+        Market.cat = c.id;
+        renderMarketTabs();
+        renderMarketBody();
+        renderAdminGroups();
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function renderMarketBody() {
+    const host = $('#market-body');
+    if (!host) return;
+    host.innerHTML = '';
+    const cats = (Market.data && Market.data.categories) || [];
+    const cat = cats.find(c => c.id === Market.cat);
+    if (!cat) {
+      host.innerHTML = '<p class="hint">词库是空的，点「管理」先建个分类。</p>';
+      return;
+    }
+    (cat.groups || []).forEach(g => {
+      const key = marketKey(cat.id, g.name);
+      const wrap = document.createElement('div');
+      wrap.className = 'market-group';
+
+      const head = document.createElement('div');
+      head.className = 'market-group-head';
+      const kws = g.keywords || [];
+      const onCount = kws.filter(k => Market.picked.has(k)).length;
+      head.innerHTML = `<span class="gname">${escapeHtml(g.name)}</span>` +
+        `<span class="gcount">${onCount}/${kws.length}</span>`;
+      const tg = document.createElement('button');
+      tg.className = 'gtoggle';
+      tg.textContent = Market.collapsed.has(key) ? '展开' : '收起';
+      tg.onclick = () => {
+        if (Market.collapsed.has(key)) Market.collapsed.delete(key);
+        else Market.collapsed.add(key);
+        renderMarketBody();
+      };
+      head.appendChild(tg);
+      wrap.appendChild(head);
+
+      if (!Market.collapsed.has(key)) {
+        const box = document.createElement('div');
+        box.className = 'market-kws';
+        kws.forEach(kw => {
+          const chip = document.createElement('button');
+          const on = Market.picked.has(kw);
+          chip.className = 'market-kw' + (on ? ' on' : '');
+          chip.innerHTML = escapeHtml(kw) + (on ? '<span class="pick">✓</span>' : '');
+          chip.onclick = () => {
+            if (Market.picked.has(kw)) Market.picked.delete(kw);
+            else Market.picked.add(kw);
+            renderMarketBody();
+            updateMarketCount();
+          };
+          box.appendChild(chip);
+        });
+        wrap.appendChild(box);
+      }
+      host.appendChild(wrap);
+    });
+  }
+
+  function updateMarketCount() {
+    const el = $('#market-count');
+    if (el) el.textContent = `${Market.picked.size} 个已选`;
+    const hint = $('#market-picked-hint');
+    if (hint) {
+      hint.textContent = Market.picked.size
+        ? `市集里选了 ${Market.picked.size} 个词`
+        : '';
+    }
+  }
+
+  function renderAdminGroups() {
+    const sel = $('#admin-group-sel');
+    if (!sel) return;
+    sel.innerHTML = '';
+    const cats = (Market.data && Market.data.categories) || [];
+    const cat = cats.find(c => c.id === Market.cat);
+    if (!cat) return;
+    (cat.groups || []).forEach(g => {
+      const o = document.createElement('option');
+      o.value = g.name;
+      o.textContent = g.name;
+      sel.appendChild(o);
+    });
+  }
+
+  async function openMarket() {
+    await loadLibrary();
+    renderMarketTabs();
+    renderMarketBody();
+    updateMarketCount();
+    const m = $('#market-modal');
+    if (m) m.classList.add('open');
+  }
+
+  $('#open-market').onclick = openMarket;
+
+  $('#market-apply').onclick = () => {
+    if (!Market.picked.size) {
+      toast('先选几个关键词', 'err');
+      return;
+    }
+    // 按分类归组，拼成「分类：词1、词2；分类2：…」这样一段
+    const byCat = new Map();
+    const cats = (Market.data && Market.data.categories) || [];
+    cats.forEach(c => {
+      const hit = [];
+      (c.groups || []).forEach(g => (g.keywords || []).forEach(k => {
+        if (Market.picked.has(k)) hit.push(k);
+      }));
+      if (hit.length) byCat.set(c.name, hit);
+    });
+    const text = [...byCat.entries()]
+      .map(([name, kws]) => `${name}：${kws.join('、')}`)
+      .join('；');
+    $('#draw-prompt').value = text;
+    const status = $('#market-status');
+    if (status) status.textContent = `已组装 ${text.length} 字`;
+    toast('已放入提示词框', 'ok');
+    const m = $('#market-modal');
+    if (m) m.classList.remove('open');
+  };
+
+  $('#market-clear').onclick = () => {
+    Market.picked.clear();
+    renderMarketBody();
+    updateMarketCount();
+  };
+
+  $('#market-random').onclick = async () => {
+    try {
+      const r = await fetch('/api/library/random', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: Market.cat, n: 5 }),
+      }).then(x => x.json());
+      if (r.ok && r.keywords) {
+        r.keywords.forEach(k => Market.picked.add(k));
+        renderMarketBody();
+        updateMarketCount();
+      }
+    } catch { /* ignore */ }
+  };
+
+  $('#market-admin-toggle').onclick = () => {
+    Market.admin = !Market.admin;
+    const box = $('#market-admin');
+    if (!box) return;
+    if (Market.admin) { box.removeAttribute('hidden'); renderAdminGroups(); }
+    else box.setAttribute('hidden', '');
+  };
+
+  async function libraryPost(path, payload) {
+    const r = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(x => x.json()).catch(() => ({ ok: false, message: '请求失败' }));
+    if (r.ok) {
+      await loadLibrary();
+      renderMarketTabs();
+      renderMarketBody();
+      renderAdminGroups();
+    } else {
+      toast(r.message || '操作失败', 'err');
+    }
+    return r;
+  }
+
+  $('#admin-add-kw').onclick = async () => {
+    const kw = ($('#admin-kw').value || '').trim();
+    const sel = $('#admin-group-sel');
+    const group = sel ? sel.value : '';
+    if (!kw || !group) { toast('填关键词并选分组', 'err'); return; }
+    await libraryPost('/api/library/add', { category: Market.cat, group, keyword: kw });
+    $('#admin-kw').value = '';
+  };
+
+  $('#admin-add-group').onclick = async () => {
+    const name = ($('#admin-group-name').value || '').trim();
+    if (!name) { toast('填分组名', 'err'); return; }
+    await libraryPost('/api/library/group', { category: Market.cat, group: name });
+    $('#admin-group-name').value = '';
+  };
+
+  $('#admin-add-cat').onclick = async () => {
+    const id = ($('#admin-cat-id').value || '').trim();
+    const name = ($('#admin-cat-name').value || '').trim();
+    if (!id || !name) { toast('分类 id 和名称都要填', 'err'); return; }
+    const r = await libraryPost('/api/library/category', { id, name });
+    if (r.ok) Market.cat = id;
+  };
+
   // ---- drawing panel
   const cancelBtn = $('#draw-cancel');
   if (cancelBtn) {

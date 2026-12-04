@@ -292,6 +292,39 @@
         <div class="draw-info">
           <span class="hint">后端：Qwen-Image 2.1 Turbo（ComfyUI），中文提示词直接可用</span>
         </div>
+        <div class="draft-actions">
+          <button class="mini-btn" id="open-market" title="按分类挑选关键词，自动拼成提示词">提示词市集</button>
+          <span class="hint" id="market-picked-hint"></span>
+        </div>
+        <button class="mini-btn" id="draw-prompt-adv-toggle" title="展开结构化提示词字段">
+          <span id="draw-prompt-adv-label">结构化提示词</span> ▾
+        </button>
+        <div id="draw-prompt-adv" hidden>
+          <div class="preset-row" id="draw-presets"></div>
+          <div class="pgrid">
+            <label class="row col"><span>主体</span><input id="draw-p-subject" placeholder="女性、超高颜值"></label>
+            <label class="row col"><span>服装</span><input id="draw-p-clothing" placeholder="超短裙、辣妹风"></label>
+            <label class="row col"><span>配饰</span><input id="draw-p-accessory" placeholder="脚踝缀饰"></label>
+            <label class="row col"><span>场景</span><input id="draw-p-scene" placeholder="卧室"></label>
+            <label class="row col"><span>画面风格</span><input id="draw-p-style" placeholder="新中式、超写实风格"></label>
+            <label class="row col"><span>构图</span><input id="draw-p-composition" placeholder="景深透视"></label>
+            <label class="row col"><span>镜头</span><input id="draw-p-camera" placeholder="低角度"></label>
+            <label class="row col"><span>光线</span><input id="draw-p-light" placeholder="漫反射"></label>
+            <label class="row col"><span>色彩</span><input id="draw-p-color" placeholder="陶瓷质感"></label>
+            <label class="row col"><span>人物情绪</span><input id="draw-p-emotion" placeholder="蔑视、性感、妩媚、妖娆、撩人、魅惑"></label>
+            <label class="row col"><span>细节与质感</span><input id="draw-p-detail" placeholder="纹理清晰"></label>
+            <label class="row col"><span>渲染与材质</span><input id="draw-p-render" placeholder="次表面散射"></label>
+            <label class="row col"><span>后期与特效</span><input id="draw-p-post" placeholder="噪点颗粒"></label>
+            <label class="row col"><span>参考风格</span><input id="draw-p-reference" placeholder="曼·雷"></label>
+            <label class="row col"><span>画面要求</span><textarea id="draw-p-quality" rows="2" placeholder="高分辨率，构图精良，光影细腻，色彩层次分明，边缘清晰，纹理细节丰富"></textarea></label>
+            <label class="row col"><span>请避免</span><textarea id="draw-p-avoid" rows="2" placeholder="低分辨率、严重噪点、畸变、构图凌乱、不自然的人体比例或表情"></textarea></label>
+          </div>
+          <div class="draft-actions">
+            <button class="mini-btn" id="draw-assemble" title="把上面填的字段拼成一段完整提示词">组装提示词</button>
+            <button class="mini-btn" id="draw-example" title="一键填入一组示例">填入示例</button>
+            <span class="hint" id="draw-assemble-hint"></span>
+          </div>
+        </div>
         <label class="row">
           <span>尺寸</span>
           <select id="draw-size" class="sel" title="选预设，或选「自定义」自己填宽高">
@@ -354,6 +387,49 @@
         <span class="hint" id="tts-status"></span>
       </div>
       <div id="tts-out"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="market-modal">
+  <div class="sheet" style="width:min(860px,calc(100vw - 40px))">
+    <header>
+      <span>提示词市集</span><span class="grow"></span>
+      <button data-close="market-modal">关闭</button>
+    </header>
+    <div class="content">
+      <div class="market-tabs" id="market-tabs"></div>
+      <div class="market-toolbar">
+        <button class="mini-btn" id="market-random" title="从当前分类随机挑几个">全部随机</button>
+        <button class="mini-btn" id="market-clear" title="清空已选">清空已选</button>
+        <span class="hint" id="market-count">0 个已选</span>
+        <span class="grow"></span>
+        <button class="mini-btn" id="market-admin-toggle" title="增删分类 / 分组 / 关键词">管理</button>
+      </div>
+      <div class="market-body" id="market-body"></div>
+      <div class="market-admin" id="market-admin" hidden>
+        <div class="admin-row">
+          <input id="admin-cat-id" placeholder="分类 id，如 subject">
+          <input id="admin-cat-name" placeholder="分类名，如 主体">
+          <button class="mini-btn" id="admin-add-cat">新建分类</button>
+        </div>
+        <div class="admin-row">
+          <input id="admin-group-name" placeholder="分组名，如 人物">
+          <button class="mini-btn" id="admin-add-group">在当前分类下新建分组</button>
+        </div>
+        <div class="admin-row">
+          <input id="admin-kw" placeholder="要加的关键词">
+          <select id="admin-group-sel" class="sel"></select>
+          <button class="mini-btn" id="admin-add-kw">添加关键词</button>
+        </div>
+        <p class="hint" style="margin:2px 0 0">
+          词库存在 <code>data\prompt-library.json</code>，也可以直接编辑那个文件。
+        </p>
+      </div>
+      <div class="draw-actions">
+        <button class="btn-primary" id="market-apply">用选中的关键词组装</button>
+        <span class="hint" id="market-status"></span>
+      </div>
     </div>
   </div>
 </div>
