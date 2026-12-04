@@ -741,6 +741,9 @@ button { cursor: pointer; border: 0; background: none; }
   opacity: .8;
 }
 
+/* 尺寸下拉的标签带像素值，太窄会被截断 */
+#draw-size { min-width: 210px; }
+
 /* ---- 提示词市集 ---- */
 .market-tabs {
   display: flex;

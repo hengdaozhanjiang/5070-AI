@@ -2111,6 +2111,8 @@ async function pollState(force = false) {
     state.tts = data.tts || null;
     state.comfy = data.comfy || null;
     if (data.qwenPresets) state.qwenPresets = data.qwenPresets;
+    // 尺寸下拉跟着 hub 的预设走，并保留用户已经选中的那一项
+    if (data.qwenPresets) rebuildSizeOptionsFromHub();
     const sdNow = sdReady();
     const ttsNow = ttsReady();
     const qwenNow = comfyReady();
@@ -3030,6 +3032,41 @@ function bindSizeInputs() {
   }
 }
 
+/* 尺寸下拉统一由 hub 的分辨率预设生成。
+
+   之前这里靠 rebuildSizeOptions 在「切换模型族」时才重建，导致刚打开画一张
+   看到的是 index.html 里写死的 SD 时代三项（768×1024 / 1024×768 /
+   1024×1024），和实际出图的 2K 预设对不上。现在启动拿到 /api/state 里的
+   qwenPresets 就重建，并且保留用户已经选中的那一项。 */
+function rebuildSizeOptionsFromHub() {
+  const sel = $('#draw-size');
+  if (!sel) return;
+  const presets = qwenPresets();
+  if (!presets.length) return;      // 还没拿到 /api/state，保持现状
+
+  // 列表没变就不动 DOM，免得每 4 秒轮询都把下拉重建一遍
+  const sig = presets.map(p => `${p.width}x${p.height}`).join(',');
+  const keep = sel.value;
+  if (sel._hubSig === sig) {
+    // 只是确保当前值仍然有效
+    if (keep && [...sel.options].some(o => o.value === keep)) return;
+  }
+  sel._hubSig = sig;
+
+  sel.innerHTML = presets.map(p =>
+    `<option value="${p.width}x${p.height}">${p.label} ${p.width}×${p.height}</option>`
+  ).join('') + '<option value="custom">自定义…</option>';
+
+  // 优先保住用户当前的选择；没有就落到第一个（2K 宽屏）
+  if (keep && [...sel.options].some(o => o.value === keep)) {
+    sel.value = keep;
+  } else {
+    sel.value = `${presets[0].width}x${presets[0].height}`;
+  }
+  seedSizeInputs(sel.value);
+  syncSizeUi();
+}
+
 function rebuildSizeOptions(fam, defaults) {
   const sel = $('#draw-size');
   if (!sel) return;
@@ -3328,6 +3365,9 @@ function openDraw(prefill) {
   const title = $('#draw-title');
   if (title) title.textContent = 'Qwen 绘图';
   if (prefill != null) $('#draw-prompt').value = prefill;
+  // 先按 hub 的预设把尺寸列表铺好，再恢复草稿里存的那一项，
+  // 这样打开时看到的就是实际会用的尺寸。
+  rebuildSizeOptionsFromHub();
   restoreDrawDraft();
   bindSizeInputs();
   syncSizeUi();
