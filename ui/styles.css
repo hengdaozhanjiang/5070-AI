@@ -172,16 +172,6 @@ button { cursor: pointer; border: 0; background: none; }
   white-space: nowrap;
 }
 
-/* 输入框上方的全局出图进度条：关掉画一张面板后仍然可见 */
-.gen-progress {
-  margin: 0 0 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel-2);
-}
-.gen-progress .pbar { margin: 4px 0 6px; }
-
 /* mic button: pulses while recording, dims while transcribing */
 #mic { transition: color .15s, background .15s, box-shadow .2s; }
 #mic.rec {

@@ -488,54 +488,29 @@ function renderTtsCard() {
 /* ---------------------------------------------------------------- progress
    Both long jobs (SD rendering, TTS synthesis) report a real percentage. This
    renders a slim bar plus a label into whatever element is passed in. */
-/* 输入框上方的全局出图进度。
+/* 在聊天流里放一个「正在画…」的占位气泡，进度条画在气泡内部。
 
-   画一张面板里的进度条挂在 #draw-progress 上，面板一关就看不见了，
-   但生成还在跑。这个监听独立于面板，把同一个 job 画到输入框上方，
-   面板关掉也照样能看到进度和已用时间。 */
-function watchGlobalProgress(kind) {
-  const host = $('#gen-progress');
-  if (!host) return () => {};
-  let stopped = false;
-  const t0 = Date.now();
-  const stop = () => {
-    stopped = true;
-    host.hidden = true;
-    host.innerHTML = '';
-  };
-  const tick = async () => {
-    if (stopped) return;
-    let job = {};
-    try {
-      const data = await fetch('/api/progress', { cache: 'no-store' }).then(r => r.json());
-      job = data[kind] || {};
-    } catch {
-      setTimeout(tick, 1000);
-      return;
-    }
-    if (job.state === 'running') {
-      // 面板开着时它自己那条进度条就够用，这里不重复显示；
-      // 一旦把面板关掉，就接手显示在输入框上方。
-      const modal = $('#draw-modal');
-      const modalOpen = modal && modal.classList.contains('open');
-      if (modalOpen) {
-        host.hidden = true;
-      } else {
-        host.hidden = false;
-        progressBar(host, job, '生成中');
-      }
-      setTimeout(tick, 500);
-      return;
-    }
-    // 任务还没开始：给 8 秒宽限；已经结束就收起
-    if (Date.now() - t0 < 8000) {
-      setTimeout(tick, 400);
-      return;
-    }
-    stop();
-  };
-  tick();
-  return stop;
+   和 qwenInChat / drawInChat 在聊天里直接生图时的样式完全一致：同样的
+   头像、同样的标题、同样的 .tts-prog 进度条。面板关掉之后看到的就是它。 */
+function appendDrawPlaceholder() {
+  const el = document.createElement('div');
+  el.className = 'msg assistant';
+  el.style.setProperty('--mcolor', '#c084fc');
+  el.innerHTML = `
+    <div class="avatar">QI</div>
+    <div class="body">
+      <div class="who"><b>Qwen 图像</b><span class="time">刚刚</span></div>
+      <div class="bubble md">
+        <div class="text"><span class="thinking"><i></i><i></i><i></i> 正在画…</span></div>
+        <div class="tts-prog"></div>
+      </div>
+      <div class="msg-foot"></div>
+    </div>`;
+  const hero = $('.hero', $('#thread-inner'));
+  if (hero) hero.remove();
+  $('#thread-inner').appendChild(el);
+  scrollToBottom(true);
+  return el;
 }
 
 function progressBar(el, job, fallbackText) {
@@ -5081,12 +5056,18 @@ function bind() {
     const stopTrack = trackJob(jobKind, barHost, '生成中', () => {
       if (barHost) barHost.innerHTML = '';
     });
-    // 面板可能中途被关掉，输入框上方再挂一条全局进度
-    const stopGlobal = watchGlobalProgress(jobKind);
+    // 同时在聊天流里放一个占位气泡，进度画在气泡内——和聊天里直接出图的
+    // 样式一致，面板关掉之后看到的就是它。
+    const placeholder = appendDrawPlaceholder();
+    const stopBubble = trackJob(jobKind, $('.tts-prog', placeholder), '正在画');
+    const dropPlaceholder = () => {
+      if (typeof stopBubble === 'function') stopBubble();
+      if (placeholder && placeholder.parentNode) placeholder.remove();
+    };
     const cn = controlnetPayload();
     if (cn === false) {
       if (typeof stopTrack === 'function') stopTrack();
-      if (typeof stopGlobal === 'function') stopGlobal();
+      dropPlaceholder();
       if (barHost) barHost.innerHTML = '';
       btn.disabled = false;
       return;
@@ -5132,7 +5113,7 @@ function bind() {
       }
     } finally {
       if (typeof stopTrack === 'function') stopTrack();
-      if (typeof stopGlobal === 'function') stopGlobal();
+      dropPlaceholder();
       if (barHost) barHost.innerHTML = '';
       btn.disabled = false;
       if (cancelBtn) cancelBtn.hidden = true;
