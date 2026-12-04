@@ -1791,10 +1791,15 @@ def comfy_generate(payload: dict) -> dict:
             label = "正在生成"
         job_set("comfy", progress=pct, label=label)
 
+    # 先把第一条进度推出去，前端一点「生成」就能看到进度条和状态文字，
+    # 而不是等第一次轮询之后才出现。
+    progress(0.0)
+
     # Same shape as sd_generate: the render runs on a worker and this thread
     # only waits for it. Doing the whole thing inline blocks the handler while
     # ComfyUI is busy, and the browser drops the connection.
     result_box: dict = {}
+    t_start = time.time()
 
     def worker() -> None:
         try:
@@ -1803,10 +1808,27 @@ def comfy_generate(payload: dict) -> dict:
                 on_progress=progress)
         except Exception as exc:  # noqa: BLE001
             result_box["error"] = str(exc)
+        finally:
+            result_box["done"] = True
+
+    def ticker() -> None:
+        """Keep the bar moving even before ComfyUI accepts the workflow.
+
+        冷启动时提交（/prompt）要等模型加载完才返回，这段时间
+        comfy_backend.generate 里的 on_progress 还没开始调用，前端就一直是
+        0%。自己按秒推一次，至少进度条和计时是活的。
+        """
+        while not result_box.get("done"):
+            progress(time.time() - t_start)
+            time.sleep(1)
 
     th = threading.Thread(target=worker, daemon=True)
     th.start()
+    tk = threading.Thread(target=ticker, daemon=True)
+    tk.start()
     th.join(timeout=900)
+    result_box["done"] = True
+    tk.join(timeout=3)
 
     if result_box.get("error"):
         job_finish("comfy", error=result_box["error"])

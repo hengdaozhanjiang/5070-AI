@@ -641,6 +641,7 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 | 打开软件一片黑，必须手动 F5 才正常 | `bind()` 里还留着 `$('#draw-cfg').addEventListener`，该 DOM 早已随 SD 清理删除，`null.addEventListener` 抛 TypeError 把整个 `boot()` 打断 | 删掉幽灵绑定，并清理 `draw-go` / `draw-clear` 里剩余的 `#draw-neg` `#draw-cfg` `#draw-seed` 引用 |
 | 保存图片提示「SD 后端已废弃」 | `sd_save()` 函数体第一行就是短路 `return`，真正的解码写盘代码永远执行不到；`/api/sd/save` 路由也没调用它 | 删掉短路 return、路由改为真正调用，输出目录固定 `outputs`（即 `G:\Strata\Chat\outputs`） |
 | 出图发糊 | 清理幽灵控件时把 `cfg` 传成了 `undefined` 又把 `steps` 默认值改小，参数落到不该覆盖的路径上 | Qwen-Image Turbo 固定 steps 8 / cfg 1.0，由后端 `recommended_for()` 按分辨率给；前端不再覆盖 |
+| 第一次出图没有进度条 | `openDraw()` 把 `drawBackend` 设成 `'qwen'`，而进度条只认 `'comfy'`，于是去轮询一个根本不存在的 `sd` 任务，8 秒后放弃清空 | 判定改成 `comfyReady() || 'qwen' || 'comfy'`；后端再加一个秒级心跳线程，冷启动提交工作流那段也持续推进度 |
 
 同时：
 

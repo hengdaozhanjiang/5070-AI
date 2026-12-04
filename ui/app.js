@@ -1227,11 +1227,11 @@ async function drawInChat(chat, ask, originalText) {
   };
   foot.appendChild(cancel);
 
-  // live progress bar, fed by SD's own progress endpoint
+  // live progress bar, fed by the job the active backend publishes
   const prog = document.createElement('div');
   prog.className = 'tts-prog';
   $('.bubble', el).appendChild(prog);
-  const stopTrack = trackJob('sd', prog, '正在画');
+  const stopTrack = trackJob(comfyReady() ? 'comfy' : 'sd', prog, '正在画');
 
   const r = await generateImage({
     prompt: ask.prompt,
@@ -5024,10 +5024,12 @@ function bind() {
     const t0 = performance.now();
     // expose a cancel action while the render runs
     if (cancelBtn) cancelBtn.hidden = false;
-    // show a live bar driven by SD's own progress endpoint
+    // 显示进度条。注意 'qwen' 也算 ComfyUI：openDraw 设的是 'qwen'，
+    // 之前这里只认 'comfy'，于是去轮询根本不存在的 sd 任务，8 秒后
+    // 放弃并清空——表现就是第一次出图没有进度。
     const barHost = $('#draw-progress');
-    // whichever backend drives this panel publishes its own job name
-    const jobKind = state.drawBackend === 'comfy' ? 'comfy' : 'sd';
+    const jobKind = (comfyReady() || state.drawBackend === 'qwen'
+                     || state.drawBackend === 'comfy') ? 'comfy' : 'sd';
     const stopTrack = trackJob(jobKind, barHost, '生成中', () => {
       if (barHost) barHost.innerHTML = '';
     });
