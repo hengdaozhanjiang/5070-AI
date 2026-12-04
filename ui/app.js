@@ -4788,6 +4788,93 @@ function bind() {
     }
   };
 
+  // ---- 联网搜索标签 ----
+  // 走 /api/library/websearch，后端抓 Danbooru 公开标签库。搜到的标签点
+  // 「+」就加进当前分类的选中分组。
+  $('#market-web-toggle').onclick = () => {
+    const box = $('#market-web');
+    if (!box) return;
+    if (box.hasAttribute('hidden')) box.removeAttribute('hidden');
+    else box.setAttribute('hidden', '');
+  };
+
+  async function runWebSearch() {
+    const q = ($('#web-q').value || '').trim();
+    if (!q) { toast('先输入搜索词', 'err'); return; }
+    const host = $('#web-results');
+    if (host) host.innerHTML = '<span class="hint">搜索中…</span>';
+    try {
+      const r = await fetch('/api/library/websearch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          q,
+          limit: 40,
+          artist: $('#web-artist').checked,
+          copyright: $('#web-copyright').checked,
+        }),
+      }).then(x => x.json());
+      if (!r.ok) {
+        if (host) host.innerHTML = `<span class="hint">${escapeHtml(r.message || '搜索失败')}</span>`;
+        return;
+      }
+      renderWebResults(r.items || [], r.translated && r.translated !== q ? r.translated : '');
+    } catch (e) {
+      if (host) host.innerHTML = `<span class="hint">搜索失败：${escapeHtml(String(e))}</span>`;
+    }
+  }
+
+  function renderWebResults(items, translated) {
+    const host = $('#web-results');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!items.length) {
+      host.innerHTML = '<span class="hint">没有搜到标签。换个词试试。</span>';
+      return;
+    }
+    if (translated) {
+      const tip = document.createElement('span');
+      tip.className = 'hint';
+      tip.style.width = '100%';
+      tip.textContent = `中文已换成「${translated}」去搜`;
+      host.appendChild(tip);
+    }
+    items.forEach(it => {
+      const chip = document.createElement('span');
+      chip.className = 'web-item';
+      chip.innerHTML = `${escapeHtml(it.name)} <span class="wcount">${it.count || 0}</span>`;
+      const add = document.createElement('button');
+      add.className = 'wadd';
+      add.textContent = '+';
+      add.title = '加进当前分类的选中分组';
+      add.onclick = async () => {
+        const sel = $('#admin-group-sel');
+        const group = sel ? sel.value : '';
+        if (!group) {
+          toast('先在「管理」里选一个分组', 'err');
+          return;
+        }
+        const r = await libraryPost('/api/library/add', {
+          category: Market.cat, group, keyword: it.name,
+        });
+        if (r.ok) {
+          add.textContent = '✓';
+          add.disabled = true;
+        }
+      };
+      chip.appendChild(add);
+      host.appendChild(chip);
+    });
+  }
+
+  $('#web-search').onclick = runWebSearch;
+  const webQ = $('#web-q');
+  if (webQ) {
+    webQ.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); runWebSearch(); }
+    });
+  }
+
   // ---- drawing panel
   const cancelBtn = $('#draw-cancel');
   if (cancelBtn) {
