@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # below are only a fallback for a machine that has not been configured yet -
 # hard-coding them meant the config could not actually move ComfyUI.
 from config import CFG  # noqa: E402  (imported late to avoid a cycle)
+import procutil  # noqa: E402
 
 _CC = CFG.get("comfy") or {}
 
@@ -220,29 +221,30 @@ def _port_open(port: int) -> bool:
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _kill_port(port: int) -> bool:
-    """Kill whatever is listening on a port. True if something was stopped."""
+def _listening_pids(port: int) -> list[int]:
+    """端口上处于 LISTENING 的 PID。"""
     try:
         out = subprocess.run(["netstat", "-ano", "-p", "TCP"],
                             capture_output=True, text=True, timeout=20,
                             creationflags=subprocess.CREATE_NO_WINDOW).stdout
     except Exception:  # noqa: BLE001
-        return False
+        return []
     pids = set()
     for line in out.splitlines():
         if f":{port}" in line and "LISTENING" in line.upper():
             parts = line.split()
             if parts and parts[-1].isdigit():
-                pids.add(parts[-1])
+                pids.add(int(parts[-1]))
+    return sorted(pids)
+
+
+def _kill_port(port: int) -> bool:
+    """Kill whatever is listening on a port. True if something was stopped."""
     killed = False
-    for pid in pids:
-        try:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", pid],
-                           capture_output=True, text=True, timeout=20,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+    for pid in _listening_pids(port):
+        # 先 taskkill，权限不够时 procutil 会退回 WMI Terminate
+        if procutil.kill_pid(pid):
             killed = True
-        except Exception:  # noqa: BLE001
-            pass
     return killed
 
 
@@ -254,18 +256,17 @@ def stop() -> dict:
     """
     pid = _state.get("pid")
     stopped = False
-    if pid:
-        try:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                           capture_output=True, text=True, timeout=20,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
-            stopped = True
-        except Exception:  # noqa: BLE001
-            pass
+    if pid and procutil.kill_pid(int(pid)):
+        stopped = True
     if _kill_port(COMFY_PORT):
         stopped = True
-    _state.update({"up": False, "loading": False, "pid": 0})
+    still = [p for p in _listening_pids(COMFY_PORT)]
+    _state.update({"up": bool(still), "loading": False, "pid": 0})
     _warm[0] = False
+    if still:
+        return {"ok": False,
+                "message": f"ComfyUI 停不掉（PID {', '.join(map(str, still))}）："
+                           f"进程权限比本程序高，请用任务管理器结束 python.exe。"}
     return {"ok": True,
             "message": "ComfyUI 已停止" if stopped else "ComfyUI 本来就没在运行"}
 

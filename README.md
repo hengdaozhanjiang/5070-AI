@@ -642,7 +642,7 @@ pip install faster-whisper==1.2.1 ctranslate2==4.4.0 av==12.3.0 setuptools==70.3
 | 保存图片提示「SD 后端已废弃」 | `sd_save()` 函数体第一行就是短路 `return`，真正的解码写盘代码永远执行不到；`/api/sd/save` 路由也没调用它 | 删掉短路 return、路由改为真正调用，输出目录固定 `outputs`（即 `G:\Strata\Chat\outputs`） |
 | 出图发糊 | 清理幽灵控件时把 `cfg` 传成了 `undefined` 又把 `steps` 默认值改小，参数落到不该覆盖的路径上 | Qwen-Image Turbo 固定 steps 8 / cfg 1.0，由后端 `recommended_for()` 按分辨率给；前端不再覆盖 |
 | 第一次出图没有进度条 | `openDraw()` 把 `drawBackend` 设成 `'qwen'`，而进度条只认 `'comfy'`，于是去轮询一个根本不存在的 `sd` 任务，8 秒后放弃清空 | 判定改成 `comfyReady() || 'qwen' || 'comfy'`；后端再加一个秒级心跳线程，冷启动提交工作流那段也持续推进度 |
-| 模型「停不住」 | `kill_orphans()` 用 `wmic` 查进程，而 Windows 11 已移除 wmic，异常又被 `except: pass` 吞掉，孤儿 `llama-server.exe` 永远杀不掉；模型还在加载、端口尚未监听时 netstat 也查不到它 | 改用 PowerShell `Get-CimInstance Win32_Process`；`stop_model` 再按命令行 `--port <端口>` 扫一遍（排除 hub 自身），专门处理「加载中但端口没起来」的情况；真杀不动时明确提示权限不足 |
+| 模型「停不住」 | ① `kill_orphans()` 用 `wmic` 查进程，Win11 已移除 wmic，异常又被 `except: pass` 吞掉，孤儿进程永远杀不掉；② 更关键的是权限：目标进程由更高权限（管理员）启动时 `taskkill` 直接返回 Access is denied，而旧代码把它当成功 | 新增 `procutil.py` 统一终止逻辑 —— 先 `taskkill /F /T`，失败退回 **WMI Terminate**，再用 `tasklist` 轮询确认进程真的消失；`stop_model` 还会按命令行 `--port <端口>` 扫描（排除 hub 自身），处理「加载中但端口没起」；ComfyUI 的停止也走同一套；真杀不动时提示用任务管理器 |
 
 同时：
 

@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import comfy_backend
 import config
 import download
+import procutil
 import prompt_library
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -296,48 +297,27 @@ def server_pids(port: int) -> list[int]:
 
 
 def kill_port(port: int, spawn_pid: int | None = None) -> list[int]:
+    """结束占用端口的进程，返回真正被杀掉的 PID 列表。
+
+    走 procutil.kill_pid：先 taskkill，权限不够时退回 WMI Terminate。
+    只把确认已消失的 PID 记进来，避免「以为停了其实还在」。
+    """
     killed = []
-    # First, kill the known cmd-box spawned by start_model (if any) using
-    # taskkill /F /T which wipes the whole process tree including child
-    # llama-server.exe. Fall back to port scan only if we had no tracked pid.
+    targets = []
     if spawn_pid:
-        try:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(spawn_pid)],
-                           capture_output=True, timeout=5)
-            killed.append(spawn_pid)
-        except Exception:
-            pass
-    for pid in server_pids(port):
+        targets.append(spawn_pid)
+    targets.extend(server_pids(port))
+    for pid in targets:
         if pid in killed:
             continue
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                       capture_output=True, text=True, timeout=15,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
-        killed.append(pid)
+        if procutil.kill_pid(pid):
+            killed.append(pid)
     return killed
 
 
 def _powershell_pids(ps_filter: str) -> list[int]:
-    """跑一段 PowerShell，把 Get-CimInstance Win32_Process 选出来的 PID 拿回来。
-
-    wmic 在 Windows 11 上已经移除，之前那版 kill_orphans 一直在静默失败。
-    """
-    cmd = ("Get-CimInstance Win32_Process | Where-Object { " + ps_filter +
-           " } | Select-Object -ExpandProperty ProcessId")
-    try:
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
-            capture_output=True, text=True, timeout=25,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-    except Exception:  # noqa: BLE001
-        return []
-    pids = []
-    for line in (result.stdout or "").splitlines():
-        line = line.strip()
-        if line.isdigit():
-            pids.append(int(line))
-    return pids
+    """按 PowerShell 过滤条件查 PID（wmic 在 Win11 已移除）。"""
+    return procutil.powershell_pids(ps_filter)
 
 
 def _cmdline_pids(port: int) -> list[int]:
@@ -367,13 +347,8 @@ def kill_by_cmdline(port: int) -> list[int]:
     """
     killed = []
     for pid in _cmdline_pids(port):
-        try:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                           capture_output=True, timeout=10,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+        if procutil.kill_pid(pid):
             killed.append(pid)
-        except Exception:  # noqa: BLE001
-            pass
     return killed
 
 
@@ -387,13 +362,8 @@ def kill_orphans(known_pids: list[int] | None = None) -> list[int]:
     for pid in _powershell_pids("$_.Name -eq 'llama-server.exe'"):
         if known_pids and pid in known_pids:
             continue
-        try:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                           capture_output=True, timeout=10,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+        if procutil.kill_pid(pid):
             killed.append(pid)
-        except Exception:  # noqa: BLE001
-            pass
     return killed
 
 
