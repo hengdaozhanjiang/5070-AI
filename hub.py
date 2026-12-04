@@ -317,6 +317,66 @@ def kill_port(port: int, spawn_pid: int | None = None) -> list[int]:
     return killed
 
 
+def _powershell_pids(ps_filter: str) -> list[int]:
+    """跑一段 PowerShell，把 Get-CimInstance Win32_Process 选出来的 PID 拿回来。
+
+    wmic 在 Windows 11 上已经移除，之前那版 kill_orphans 一直在静默失败。
+    """
+    cmd = ("Get-CimInstance Win32_Process | Where-Object { " + ps_filter +
+           " } | Select-Object -ExpandProperty ProcessId")
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
+            capture_output=True, text=True, timeout=25,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except Exception:  # noqa: BLE001
+        return []
+    pids = []
+    for line in (result.stdout or "").splitlines():
+        line = line.strip()
+        if line.isdigit():
+            pids.append(int(line))
+    return pids
+
+
+def _cmdline_pids(port: int) -> list[int]:
+    """命令行里带 `--port <port>` 的 llama 推理进程（只查不杀）。
+
+    额外排除 hub 自己（命令行含 hub.py），免得把宿主也当成推理进程杀掉。
+    """
+    me = os.getpid()
+    return _powershell_pids(
+        f"$_.CommandLine -like '*--port {port}*' -and "
+        f"$_.CommandLine -like '*llama*' -and "
+        f"$_.CommandLine -notlike '*hub.py*' -and "
+        f"$_.ProcessId -ne {me}"
+    )
+
+
+def kill_by_cmdline_probe(port: int) -> list[int]:
+    """给 stop_model 用：杀完之后看看还有没有漏网的。"""
+    return _cmdline_pids(port)
+
+
+def kill_by_cmdline(port: int) -> list[int]:
+    """杀掉命令行里带 `--port <port>` 的推理进程。
+
+    模型还在加载时端口尚未监听，netstat 查不到它，但它已经占着显存；
+    这时点停止必须按命令行把它找出来，否则表现为「停不住」。
+    """
+    killed = []
+    for pid in _cmdline_pids(port):
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                           capture_output=True, timeout=10,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+            killed.append(pid)
+        except Exception:  # noqa: BLE001
+            pass
+    return killed
+
+
 def kill_orphans(known_pids: list[int] | None = None) -> list[int]:
     """Kill any llama-server.exe that the hub did not start this session.
 
@@ -324,23 +384,16 @@ def kill_orphans(known_pids: list[int] | None = None) -> list[int]:
     from a crashed hub or manual start that would otherwise block VRAM.
     """
     killed = []
-    try:
-        result = subprocess.run(
-            ["wmic", "process", "where", "name='llama-server.exe'",
-             "get", "processid"],
-            capture_output=True, text=True, timeout=10)
-        for line in result.stdout.splitlines():
-            line = line.strip()
-            if not line.isdigit():
-                continue
-            pid = int(line)
-            if known_pids and pid in known_pids:
-                continue
-            subprocess.run(["taskkill", "/F", "/PID", str(pid)],
-                           capture_output=True, timeout=5)
+    for pid in _powershell_pids("$_.Name -eq 'llama-server.exe'"):
+        if known_pids and pid in known_pids:
+            continue
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                           capture_output=True, timeout=10,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
             killed.append(pid)
-    except Exception:
-        pass
+        except Exception:  # noqa: BLE001
+            pass
     return killed
 
 
@@ -706,6 +759,11 @@ def check_spawn_health(cfg: dict) -> dict | None:
 def stop_model(cfg: dict) -> dict:
     mid, port = cfg["id"], cfg["port"]
     killed = kill_port(port, spawn_pid=_spawn_pid.pop(mid, None))
+    # 端口还没监听（模型仍在加载）时 netstat 查不到它，但它已经占着显存，
+    # 所以再按命令行里的 --port 扫一遍。
+    for pid in kill_by_cmdline(port):
+        if pid not in killed:
+            killed.append(pid)
     _spawning.pop(mid, None)
     _health_cache.pop(mid, None)
     # clean up any leftover llama-server.exe this hub did not start
@@ -720,6 +778,13 @@ def stop_model(cfg: dict) -> dict:
     if mem:
         tail = f"，现存空闲 {mem['free']} MB"
     if not gone:
+        # 端口还在，或者进程还在跑（加载阶段端口可能还没绑定）
+        still = server_pids(port) or kill_by_cmdline_probe(port)
+        if still:
+            hint = ("这个进程的权限比本程序高（比如是用管理员身份启动的），"
+                    "自动停止杀不动它，请用任务管理器结束 llama-server.exe。")
+            return {"ok": False,
+                    "message": f"停不掉（PID {', '.join(map(str, still))}）：{hint}"}
         return {"ok": False,
                 "message": f"已发送停止指令（PID {', '.join(map(str, killed))}），"
                            f"但端口 {port} 仍被占用，稍等几秒再试"}
