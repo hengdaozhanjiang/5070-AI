@@ -4378,18 +4378,15 @@ function bind() {
     }
     try {
       const [w, h] = currentSize().split('x').map(Number);
-      // SD 时代的 neg/cfg/seed 控件已从面板移除，这里安全取数，
-      // DOM 不存在时传 undefined，generateImage 会走 Qwen 默认值。
-      const negEl = $('#draw-neg');
-      const cfgEl = $('#draw-cfg');
-      const seedEl = $('#draw-seed');
+      // 步数沿用面板上的输入框（默认 8，正是 Turbo 的预设值）；CFG 与
+      // 负向提示词面板上已经没有控件了，一律留空让后端按分辨率预设取
+      // 1.0 —— 硬塞 7 会让采样器走负向分支，直接出糊图。
+      const stepsEl = $('#draw-steps');
       const r = await generateImage({
         prompt: $('#draw-prompt').value,
-        negative: negEl ? negEl.value : '',
+        negative: '',
         size: currentSize(),
-        steps: Number($('#draw-steps').value) || 8,
-        cfg: cfgEl ? (Number(cfgEl.value) || 7) : undefined,
-        seed: seedEl ? Number(seedEl.value) : undefined,
+        steps: stepsEl ? (Number(stepsEl.value) || undefined) : undefined,
         controlnet: cn || undefined,
       });
       const out = $('#draw-out');

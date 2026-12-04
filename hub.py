@@ -1483,7 +1483,6 @@ def export_chat(chat_id: str = "") -> dict:
 
 
 def sd_save(payload: dict) -> dict:
-    return {"ok": False, "message": "SD 后端已废弃"}
     """Write a generated picture to the outputs folder so it can be kept.
 
     Accepts a data URL plus a filename; the filename is sanitised because this
@@ -2428,7 +2427,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/sd/generate":
             self._json({"ok": False, "message": "SD 后端已废弃，改用 Qwen 图像"})
         elif path == "/api/sd/save":
-            self._json({"ok": False, "message": "SD 后端已废弃"})
+            try:
+                payload = json.loads(body or b"{}")
+            except Exception:  # noqa: BLE001
+                self._json({"ok": False, "message": "bad payload"}, 400)
+                return
+            self._json(sd_save(payload if isinstance(payload, dict) else {}))
         elif path == "/api/sd/interrupt":
             self._json({"ok": True, "message": "SD 后端已废弃"})
         elif path == "/api/chats/export":
