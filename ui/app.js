@@ -4875,42 +4875,6 @@ function bind() {
     });
   }
 
-  // ---- AI 扩写 ----
-  // 把提示词框里的关键词交给本地对话模型扩写成完整提示词。模型没启动时
-  // 后端会给出明确提示，不会静默失败。
-  $('#ai-expand').onclick = async () => {
-    const btn = $('#ai-expand');
-    const box = $('#draw-prompt');
-    const src = (box.value || '').trim();
-    if (!src) {
-      toast('先在提示词框写几个关键词', 'err');
-      return;
-    }
-    const hint = $('#market-picked-hint');
-    btn.disabled = true;
-    const old = btn.textContent;
-    btn.textContent = '扩写中…';
-    if (hint) hint.textContent = '正在调用本地模型…';
-    try {
-      const r = await fetch('/api/ai/expand', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: src }),
-      }).then(x => x.json()).catch(() => ({ ok: false, message: '请求失败' }));
-      if (!r.ok) {
-        toast(r.message || '扩写失败', 'err');
-        if (hint) hint.textContent = r.message || '';
-        return;
-      }
-      box.value = r.prompt;
-      toast(`已扩写（${r.model || '本地模型'}）`, 'ok');
-      if (hint) hint.textContent = `已扩写 ${r.prompt.length} 字`;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old;
-    }
-  };
-
   // ---- drawing panel
   const cancelBtn = $('#draw-cancel');
   if (cancelBtn) {
